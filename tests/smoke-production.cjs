@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const base = (/^https?:/.test(process.argv[2] || '') ? process.argv[2] : process.env.SMOKE_BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+const base = (/^https?:/.test(process.argv[2] || '') ? process.argv[2] : process.env.SMOKE_BASE_URL || process.env.TEST_BASE_URL || 'http://localhost:3100').replace(/\/$/, '');
 const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(base);
 let failures = 0;
 const assert = (condition, message) => {

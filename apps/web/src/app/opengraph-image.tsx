@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import { colors } from '@sleek/shared';
 
@@ -7,8 +9,9 @@ export const contentType = 'image/png';
 
 /** The picture shown when a page of the store is shared and has no photo of its own. */
 export default async function OpenGraphImage() {
-  const mark = await fetch(new URL('../../public/brand/logo-mark.png', import.meta.url)).then((r) => r.arrayBuffer());
-  const markSrc = `data:image/png;base64,${Buffer.from(mark).toString('base64')}`;
+  // Read from disk: Node's fetch can't open the file: URL a bundled asset gets.
+  const mark = await readFile(join(process.cwd(), 'public/brand/logo-mark.png'));
+  const markSrc = `data:image/png;base64,${mark.toString('base64')}`;
   return new ImageResponse(
     (
       <div

@@ -4,7 +4,7 @@ const { createClient } = require('@supabase/supabase-js');
 const { createServerClient } = require('@supabase/ssr');
 const { execSync } = require('child_process');
 const fs = require('fs');
-const BASE = 'http://localhost:3000';
+const BASE = process.env.TEST_BASE_URL ?? 'http://localhost:3100';
 const OUT = process.argv[2] ?? path.resolve(__dirname, '.output');
 fs.mkdirSync(OUT, { recursive: true });
 let failures = 0;
@@ -125,6 +125,7 @@ async function sessionCookies(email, password) {
   await pa.getByLabel('Full name').fill('Esi Mensah');
   { const age = pa.getByRole('checkbox', { name: /accept the Terms of Service/ }); if (await age.count()) await age.check(); }
   await pa.getByLabel('Phone number').fill('024 555 0000');
+  await pa.getByLabel('Location', { exact: true }).fill('Osu');
   await pa.getByRole('radio', { name: /Same day/ }).check();
   await pa.getByLabel('Wallet number').fill('024 555 0000');
   await pa.getByRole('button', { name: 'Pay with MTN MoMo' }).click();

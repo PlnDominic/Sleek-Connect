@@ -4,7 +4,7 @@ const { execSync } = require('child_process');
 const crypto = require('crypto');
 const { createUser, staffSession } = require('./lib.cjs');
 const fs = require('fs');
-const BASE = 'http://localhost:3000';
+const BASE = process.env.TEST_BASE_URL ?? 'http://localhost:3100';
 const ROOT = path.resolve(__dirname, '..');
 const OUT = process.argv[2] ?? path.resolve(__dirname, '.output');
 fs.mkdirSync(OUT, { recursive: true });
@@ -111,6 +111,9 @@ const statusPanel = (page) => page.locator('aside:visible').getByRole('status').
     const items = JSON.parse(localStorage.getItem(key));
     items.push({ ...items[0], slug: 'wooden-number-puzzle', name: 'Wooden Number Puzzle', sizeId: undefined, sizeLabel: undefined, unitPrice: 95, qty: 1 });
     localStorage.setItem(key, JSON.stringify(items));
+    // Marked unsent, as a real edit is; otherwise the signed-in shopper's saved bag replaces it on the next page.
+    const sync = JSON.parse(localStorage.getItem('sleek-connect:bag-sync:v1') ?? 'null');
+    if (sync) localStorage.setItem('sleek-connect:bag-sync:v1', JSON.stringify({ ...sync, dirty: true }));
   });
   await go(page, BASE + '/checkout');
   await fillDetails(page);
@@ -148,7 +151,7 @@ const statusPanel = (page) => page.locator('aside:visible').getByRole('status').
   assert(true, 'checkout shows payment received');
   assert(sql(`select status from public.orders where order_number = '${order1}'`) === 'paid', 'order is paid');
   assert(sql(`select contact_email from public.orders where order_number = '${order1}'`) === 'ama.guest@example.com', 'the guest\'s email is kept on the order, in lower case');
-  assert(sql(`select string_agg(n.channel || ':' || n.recipient, ',' order by n.channel) from public.notifications n join public.orders o on o.id = n.order_id where o.order_number = '${order1}' and n.template = 'order_confirmed'`) === 'email:ama.guest@example.com,sms:024 123 4567', 'a guest gets the confirmation by email as well as SMS');
+  assert(sql(`select string_agg(n.channel || ':' || n.recipient, ',' order by n.channel::text) from public.notifications n join public.orders o on o.id = n.order_id where o.order_number = '${order1}' and n.template = 'order_confirmed'`) === 'email:ama.guest@example.com,sms:024 123 4567', 'a guest gets the confirmation by email as well as SMS');
   assert(stock('gentle-baby-wash-shampoo', '200') === `${Number(before.split('/')[0]) - 1}/${before.split('/')[1]}`, `reservation converted to sale (${stock('gentle-baby-wash-shampoo', '200')})`);
   await page.waitForTimeout(300);
   assert(await bagCount(page) === 0, 'bag cleared once paid');

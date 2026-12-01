@@ -98,15 +98,14 @@ const slugs = (list) => list.data.map((product) => product.slug);
   const { placeOrder } = load('apps/mobile/src/lib/checkout.ts', {
     './supabase': { supabase: { rpc(name, args) {
       calls.push([name, args]);
-      return { single: async () => ({ error: { code: '22023', message: 'That promo code is invalid or has expired.' } }) };
+      return { single: async () => ({ error: { code: '22023', message: 'Blocks is sold out.' } }) };
     } } },
   });
   await assert.rejects(placeOrder({
     customer: { name: 'Guest', phone: '0245550123', area: 'Osu', adultConfirmed: true },
     deliveryOption: 'standard', payment: { card: true }, items: [{ slug: 'blocks', quantity: 1 }],
-    promoCode: ' EXPIRED ',
-  }), /invalid or has expired/);
-  assert.deepEqual(calls.map(([name, args]) => [name, args.p_promo_code]), [['place_order', 'EXPIRED']]);
+  }), /sold out/);
+  assert.deepEqual(calls.map(([name, args]) => [name, 'p_promo_code' in args]), [['place_order', false]]);
 
   const { purchaseUnits, removePurchasedUnits } = load('packages/shared/src/bag.tsx', { react: { createContext: () => ({}) } });
   const first = { slug: 'blocks', qty: 2, unitPrice: 35, purchaseUnits: ['old-1', 'old-2'], inStock: true };

@@ -75,6 +75,7 @@ export function SearchBox({
   const [found, setFound] = useState<{ q: string; data: LiveResult } | null>(null);
   const [active, setActive] = useState(-1);
   const cache = useRef(new Map<string, LiveResult>());
+  const pageTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const typed = value.trim();
   // Only results for what is in the box right now; older answers are ignored while a newer one loads.
@@ -125,6 +126,7 @@ export function SearchBox({
     const timer = setTimeout(() => {
       router.replace(wanted ? `/search?q=${encodeURIComponent(wanted)}` : '/search', { scroll: false });
     }, PAGE_PAUSE_MS);
+    pageTimer.current = timer;
     return () => clearTimeout(timer);
   }, [typed, live, router]);
 
@@ -137,11 +139,13 @@ export function SearchBox({
   const go = (query: string) => {
     const q = query.trim();
     if (q.length < 2) return;
+    clearTimeout(pageTimer.current);
     remember(q);
     setOpen(false);
     router.push(`/search?q=${encodeURIComponent(q)}`);
   };
   const choose = (row: Row) => {
+    clearTimeout(pageTimer.current);
     remember(typed);
     setOpen(false);
     router.push(row.href);

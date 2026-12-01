@@ -137,7 +137,6 @@ function Details({
   const [network, setNetwork] = useState<MomoNetwork>('mtn');
   const [wallet, setWallet] = useState('');
   const { replaceDetails, removePurchased } = useBag();
-  const [promo, setPromo] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const soldOut = items.some((i) => i.inStock === false);
@@ -267,7 +266,6 @@ function Details({
         deliveryOption: optionId,
         payment: cod ? { cod: true } : cardPay ? { card: true } : { network, wallet: wallet.trim() },
         items: items.map((i) => ({ slug: i.slug, size: i.sizeId, quantity: i.qty })),
-        promoCode: promo,
         saveAddress: Boolean(user && saveAddress),
       });
       rememberOrder({ token: order.orderToken, orderNumber: order.orderNumber });
@@ -462,19 +460,15 @@ function Details({
               ) : null}
             </>
           ) : null}
-          <Field label="Promo code (optional)" value={promo} onChangeText={setPromo} autoCapitalize="characters" />
         </Card>
 
 
         <Card>
           <Row label="Subtotal" value={formatPrice(subtotal)} />
           <Row label="Delivery" value={fee === null ? 'To be confirmed' : fee === 0 ? 'Free' : formatPrice(fee)} />
-          {promo.trim() ? <Row label={`Promo code ${promo.trim()}`} value="Taken off when you order" /> : null}
-          <Row label={promo.trim() ? 'Total before promo code' : 'Total'} value={fee === null ? 'To be confirmed' : formatPrice(subtotal + fee)} bold />
+          <Row label="Total" value={fee === null ? 'To be confirmed' : formatPrice(subtotal + fee)} bold />
           <AppText size={12} color={colors.textMuted}>
-            {promo.trim()
-              ? 'We check your promo code when you place the order. The exact amount to pay is shown on the next step, and nothing is charged until you approve it.'
-              : 'The exact amount to pay is shown on the next step, and nothing is charged until you approve it.'}
+            The exact amount to pay is shown on the next step, and nothing is charged until you approve it.
           </AppText>
         </Card>
 

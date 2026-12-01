@@ -51,7 +51,6 @@ export interface PlaceOrderInput {
   deliveryOption: string;
   payment: { network: MomoNetwork; wallet: string } | { card: true } | { cod: true };
   items: { slug: string; size?: string; quantity: number }[];
-  promoCode?: string;
   saveAddress?: boolean;
 }
 
@@ -90,15 +89,13 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlacedOrder> {
     p_items: input.items.map((i) => ({ slug: i.slug, size: i.size ?? null, quantity: i.quantity })),
     p_is_gift: false,
   };
-  const promoCode = input.promoCode?.trim();
-  const { data, error } = await supabase.rpc('place_order', promoCode ? { ...args, p_promo_code: promoCode } : args).single();
+  const { data, error } = await supabase.rpc('place_order', args).single();
   const order = data as {
     order_number: string; order_token: string; reserved_until: string;
     subtotal_ghs: number; total_ghs: number | null; delivery_fee_ghs: number | null; discount_ghs?: number;
   } | null;
   if (error || !order) {
     // place_order raises 22023 with a message written for shoppers; anything else is unexpected.
-    if (promoCode && error?.code === 'PGRST202') throw new Error('Promo codes are temporarily unavailable. Remove the code to continue.');
     throw new Error(error?.code === '22023' ? error.message : 'We couldn’t place your order. Please try again.');
   }
 

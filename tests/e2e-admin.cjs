@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const { execSync } = require('child_process');
 const fs = require('fs');
 const { URL_, KEY, sql, createUser, staffSession, createClient } = require('./lib.cjs');
-const BASE = 'http://localhost:3000';
+const BASE = process.env.TEST_BASE_URL ?? 'http://localhost:3100';
 const ROOT = path.resolve(__dirname, '..');
 const OUT = process.argv[2] ?? path.resolve(__dirname, '.output');
 fs.mkdirSync(OUT, { recursive: true });
@@ -127,7 +127,7 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png`, fullP
   const orderNumber = (await panel.textContent()).match(/SC-\d+/)[0];
   execSync(`npm run -s payments:simulate -- ${orderNumber} succeeded`, { cwd: ROOT });
   await panel.filter({ hasText: 'Payment received' }).waitFor({ timeout: 10000 });
-  await shopper.getByRole('link', { name: 'View order and receipt' }).click();
+  await shopper.getByRole('link', { name: /View order, receipt/ }).click();
   await shopper.waitForURL('**/orders/*');
   const orderUrl = shopper.url();
   await shopper.getByRole('heading', { name: 'Order confirmed' }).waitFor();
@@ -139,7 +139,7 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png`, fullP
   assert(await bar.isVisible() && (await bar.locator('li[aria-current="step"]').textContent()).includes('Packed'), 'the tracking bar shows the order is being packed next');
   assert(steps[0].startsWith('✓Order placed') && steps[1].includes('Payment confirmed') && steps.some((s) => s.includes('Delivered')), `timeline shows progress (${steps.map((s) => s.slice(0, 22)).join(' | ')})`);
   await shot(shopper, 'order-confirmed');
-  assert(await until(() => sql(`select count(*) from public.notifications where order_id = (select id from public.orders where order_number = '${orderNumber}') and status = 'sent'`) === '1'), 'confirmation SMS sent through the console provider');
+  assert(await until(() => sql(`select count(*) from public.notifications where order_id = (select id from public.orders where order_number = '${orderNumber}') and status = 'sent' and template = 'order_confirmed' and channel = 'sms'`) === '1'), 'confirmation SMS sent through the console provider');
   await shopper.getByRole('link', { name: 'View receipt' }).click();
   await shopper.getByRole('heading', { name: 'Receipt' }).waitFor();
   assert(await shopper.getByRole('button', { name: 'Print or save as PDF' }).isVisible() && (await shopper.getByText('Total paid').count()) === 1, 'receipt page with print button');
@@ -199,6 +199,7 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png`, fullP
   await ct.waitForURL('**/admin/products/*?done=*');
   assert(await ct.getByText(/Product created as a draft/).isVisible(), 'new product starts as a draft');
   assert((await ct.locator('p').filter({ hasText: 'Needed before it can go on the store' }).textContent()).includes('description'), 'missing fields listed');
+  await ct.locator('summary:visible', { hasText: 'More details' }).click();
   await ct.getByRole('textbox', { name: /Brand/ }).fill('Accra Botanics');
   await ct.getByRole('textbox', { name: 'Description' }).fill('A refreshing moringa mist.');
   await ct.getByRole('textbox', { name: /Ingredients/ }).fill('Aqua, Moringa Oleifera Leaf Extract');
@@ -209,7 +210,6 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png`, fullP
   const store = await ctx();
   await go(store, BASE + '/products/moringa-face-mist');
   assert(await store.getByRole('heading', { name: 'Moringa Face Mist' }).isVisible(), 'published product appears on the store');
-  await store.getByRole('tab', { name: 'Safety & age' }).click();
   // CSV import
   const csv = 'slug,name,brand,department,category,kind,price,description,ingredients,warnings,country_of_origin,regulatory_reference,sizes,publish\n' +
     'neem-soap,Neem Soap,Accra Botanics,beauty,skincare,jar,,Gentle neem soap.,"Sodium Palmate, Neem Oil",External use only.,Ghana,FDA/CB.24-778,"*100:100 g:30;200:200 g:55",yes\n' +
@@ -267,10 +267,10 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png`, fullP
   await buyerSession.client.rpc('place_order', { p_customer: { adult_confirmed: true, name: 'Buyer', phone: '0241234567', area: 'Osu' }, p_delivery_option: 'same_day', p_payment: { method: 'momo', network: 'mtn', wallet: '0241234567' }, p_items: [{ slug: 'argan-hair-oil', quantity: 2 }], p_is_gift: false });
   const buyer = await ctx(buyerSession.cookies());
   await go(buyer, BASE + '/account/orders');
-  const row = buyer.getByRole('list', { name: 'Orders, newest first' }).getByRole('link');
+  const row = buyer.getByRole('list', { name: 'Orders, newest first' }).locator(':scope > li');
   assert((await row.count()) === 1 && (await row.textContent()).includes('2 items') && (await row.textContent()).includes('Awaiting payment'), 'account lists the shopper’s orders');
   await shot(buyer, 'account-orders');
-  await row.click();
+  await row.getByRole('link', { name: 'See details' }).click();
   await buyer.getByRole('heading', { name: 'Waiting for payment' }).waitFor();
   assert(true, 'order history links to the order page');
   await go(anon, BASE + '/account/orders');

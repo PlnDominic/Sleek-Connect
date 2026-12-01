@@ -2,13 +2,12 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const { admin, sql } = require('./lib.cjs');
 
-const base = process.env.CHECKOUT_TEST_BASE_URL ?? 'http://localhost:3000';
+const base = process.env.TEST_BASE_URL ?? process.env.CHECKOUT_TEST_BASE_URL ?? 'http://localhost:3100';
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
   try {
     const phone = `024${String(Date.now()).slice(-7)}`;
-    sql("insert into public.promotions (code, label, kind, value) values ('CHECKOUT10', 'Checkout test discount', 'fixed', 10) on conflict (code) do nothing");
     const page = await browser.newPage();
     await page.goto(base + '/products/gentle-baby-wash-shampoo');
     await page.getByRole('button', { name: '200 ml', exact: true }).click();
@@ -20,22 +19,12 @@ const base = process.env.CHECKOUT_TEST_BASE_URL ?? 'http://localhost:3000';
     await page.getByLabel('Location', { exact: true }).fill('Osu');
     await page.getByRole('radio', { name: /Same day/ }).check();
     await page.getByLabel('Wallet number').fill(phone);
-    await page.getByLabel('Promo code', { exact: true }).fill('EXPIRED');
-    await page.getByRole('button', { name: 'Review discounted total' }).click();
-    await page.getByRole('alert').filter({ hasText: /invalid or has expired/ }).waitFor();
-    assert.equal(sql(`select count(*) from public.orders where phone = '${phone}'`), '0');
-
-    await page.getByLabel('Promo code', { exact: true }).fill('CHECKOUT10');
-    await page.getByRole('button', { name: 'Review discounted total' }).click();
-    const pay = page.getByRole('button', { name: /^Pay.*70/ });
-    await pay.waitFor();
+    assert.equal(await page.getByLabel('Promo code').count(), 0, 'checkout has no promo code field');
+    await page.getByRole('button', { name: 'Pay with MTN MoMo' }).click();
+    await page.getByText('Check your phone', { exact: true }).waitFor();
     const orderId = sql(`select id from public.orders where phone = '${phone}'`);
     assert.match(orderId, /^[0-9a-f-]{36}$/);
-    assert.equal(sql(`select count(*) from public.payments where order_id = '${orderId}'`), '0');
-
-    await pay.click();
-    await page.getByText('Check your phone', { exact: true }).waitFor();
-    assert.equal(sql(`select amount_ghs from public.payments where order_id = '${orderId}'`), '70.00');
+    assert.equal(sql(`select amount_ghs from public.payments where order_id = '${orderId}'`), '80.00');
     const reference = sql(`select provider_reference from public.payments where order_id = '${orderId}'`);
     const failed = await admin.rpc('confirm_payment', { p_provider: 'test', p_reference: reference, p_status: 'failed', p_amount_ghs: 0 });
     assert.ifError(failed.error);
@@ -45,11 +34,11 @@ const base = process.env.CHECKOUT_TEST_BASE_URL ?? 'http://localhost:3000';
 
     await check.click();
     await page.getByRole('heading', { name: 'Checking your payment' }).waitFor();
-    const paid = await admin.rpc('confirm_payment', { p_provider: 'test', p_reference: reference, p_status: 'succeeded', p_amount_ghs: 70 });
+    const paid = await admin.rpc('confirm_payment', { p_provider: 'test', p_reference: reference, p_status: 'succeeded', p_amount_ghs: 80 });
     assert.ifError(paid.error);
     await page.getByRole('button', { name: 'Check payment status' }).click();
     await page.getByText('Confirmed', { exact: true }).first().waitFor();
-    console.log('Checkout promo and late payment recovery passed');
+    console.log('Checkout late payment recovery passed');
   } finally {
     await browser.close();
   }

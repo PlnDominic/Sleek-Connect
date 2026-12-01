@@ -12,6 +12,20 @@ import {
   type ProductKind,
 } from './catalog';
 
+export async function readCataloguePages<Row>(
+  readPage: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: { message: string } | null }>,
+): Promise<Row[]> {
+  const pageSize = 250;
+  const rows: Row[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await readPage(from, from + pageSize - 1);
+    if (error) throw new Error(`Catalogue query failed: ${error.message}`);
+    if (!data?.length) return rows;
+    rows.push(...data);
+    if (data.length < pageSize) return rows;
+  }
+}
+
 /** The columns to select for a product, with the tables it needs to be shown (sizes, stock, photos). */
 // Listed column by column: the supplier cost and the review notes on `products` are not readable by the shop (see
 // migration 20261109090000). A new column the shop needs must be added here and granted with `grant select (col) on public.products`.

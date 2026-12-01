@@ -13,6 +13,10 @@ OUT=tests/.output
 mkdir -p "$OUT"
 ONLY=${1:-all}
 FAILED=0
+PORT=${TEST_PORT:-3100}
+export TEST_BASE_URL="http://localhost:$PORT"
+export SITE_URL="$TEST_BASE_URL"
+SERVER_PID=
 
 q() { docker exec supabase_db_Sleek-Connect psql -U postgres -At -c "$1" >/dev/null; }
 # Resets the database and adds what the suites assume but the live store does not ship with: a few delivery areas (shoppers type their
@@ -27,11 +31,30 @@ fresh() {
   reset_db
   q "update public.delivery_options set fee_ghs = 30 where id = 'same_day'"
 }
-stop() { if command -v fuser >/dev/null; then fuser -k 3000/tcp >/dev/null 2>&1; else pkill -f "next start -p 3000" >/dev/null 2>&1; fi; true; }
+stop() {
+  if [ -n "$SERVER_PID" ]; then
+    node -e 'const fs = require("node:fs"); try { process.kill(Number(fs.readFileSync(process.argv[1], "utf8"))); } catch (error) { if (!["ENOENT", "ESRCH"].includes(error.code)) throw error; }' "$OUT/server.pid"
+    wait "$SERVER_PID" 2>/dev/null || true
+    SERVER_PID=
+  fi
+}
+trap stop EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 start() {
   stop
-  (cd apps/web && nohup npx next start -p 3000 > "../../$OUT/server.log" 2>&1 < /dev/null &)
-  for _ in $(seq 1 60); do curl -s -o /dev/null http://localhost:3000/ && return; sleep 1; done
+  if curl -s -o /dev/null --max-time 2 "$TEST_BASE_URL/"; then
+    echo "Port $PORT is already in use. Set TEST_PORT to a free port."
+    exit 1
+  fi
+  : > "$OUT/server.pid"
+  node -e 'require("node:fs").writeFileSync(process.argv[1], String(process.pid)); process.chdir("apps/web"); process.argv = [process.execPath, "next", "start", "-p", process.argv[2]]; require("next/dist/bin/next");' "$OUT/server.pid" "$PORT" > "$OUT/server.log" 2>&1 &
+  SERVER_PID=$!
+  for _ in $(seq 1 60); do
+    kill -0 "$SERVER_PID" 2>/dev/null || break
+    curl -fs -o /dev/null --max-time 2 "$TEST_BASE_URL/api/health" && return
+    sleep 1
+  done
   echo "web server didn't start"; tail -20 "$OUT/server.log"; exit 1
 }
 suite() {
@@ -66,7 +89,7 @@ if [ "$ONLY" != "db" ]; then
   fresh; start; suite "delivery, photos, wishlist, addresses, cancel, buy again" e2e-shopper.cjs; server_errors
   fresh; start; suite "terms, saved numbers, reviews, data export and deletion" e2e-privacy.cjs; server_errors
   fresh; start; suite "mobile app: payment prompt endpoint" e2e-mobile-api.cjs; server_errors
-  fresh; start; suite "checkout: promo review and late payment recovery" e2e-checkout-recovery.cjs; server_errors
+  fresh; start; suite "checkout: late payment recovery" e2e-checkout-recovery.cjs; server_errors
   stop
 fi
 

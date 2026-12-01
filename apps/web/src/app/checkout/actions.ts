@@ -14,7 +14,6 @@ export interface PlaceOrderInput {
   payment: { method: 'momo'; network: MomoNetwork; wallet: string } | { method: 'card' };
   items: { slug: string; size?: string; quantity: number }[];
   isGift: boolean;
-  promoCode?: string;
   giftMessage?: string;
   /** Also save the delivery details to the signed-in shopper's addresses. */
   saveAddress?: boolean;
@@ -34,8 +33,7 @@ export type PlaceOrderResult =
       deliveryFee: number | null;
       total: number | null;
       discount: number;
-      promoCode: string | null;
-      payment: Exclude<PaymentStart, { kind: 'failed' }> | null;
+      payment: Exclude<PaymentStart, { kind: 'failed' }>;
     }
   | { ok: false; error: string };
 
@@ -66,15 +64,11 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     p_items: input.items.map((i) => ({ slug: i.slug, size: i.size ?? null, quantity: i.quantity })),
     p_is_gift: input.isGift,
   };
-  const promoCode = input.promoCode?.trim();
-  const { data, error } = promoCode
-    ? await supabase.rpc('place_order', { ...args, p_promo_code: promoCode }).single()
-    : await supabase.rpc('place_order', args).single();
+  const { data, error } = await supabase.rpc('place_order', args).single();
 
   if (error || !data) {
     // place_order raises 22023 with a message written for shoppers; anything else is unexpected.
     if (error?.code === '22023') return { ok: false, error: error.message };
-    if (promoCode && error?.code === 'PGRST202') return { ok: false, error: 'Promo codes are temporarily unavailable. Remove the code to continue.' };
     console.error('place_order failed', error);
     return { ok: false, error: 'We couldn’t place your order. Please try again.' };
   }
@@ -106,7 +100,6 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   const deliveryFee = (data.delivery_fee_ghs as number | null) ?? null;
   const total = (data.total_ghs as number | null) ?? null;
   const discount = 'discount_ghs' in data ? Number(data.discount_ghs) : 0;
-  const appliedPromoCode = 'promo_code' in data && typeof data.promo_code === 'string' ? data.promo_code : null;
   if (input.isGift && input.giftMessage?.trim()) {
     const { error: giftError } = await supabase.rpc('set_order_gift_details' as never, {
       p_order_token: data.order_token,
@@ -119,15 +112,14 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   logger.info('order_placed', { orderNumber: data.order_number, source: 'web', emailGiven: Boolean(input.customer.email) });
   after(() => dispatchNotifications());
 
-  // A shopper using a code reviews the discounted total before we start payment.
-  const payment: PaymentStart | null = appliedPromoCode ? null : await startOrderPayment(
+  const payment: PaymentStart = await startOrderPayment(
     { token: data.order_token, number: data.order_number, total },
     input.payment.method === 'card' ? { method: 'card' } : { method: 'momo', network: input.payment.network, wallet: input.payment.wallet },
   );
-  if (payment?.kind === 'failed') return { ok: false, error: payment.reason };
+  if (payment.kind === 'failed') return { ok: false, error: payment.reason };
 
   // Tell the store about every order, whether or not the shopper gave an email.
-  if (payment) after(() =>
+  after(() =>
     alertStoreNewOrder({
       orderNumber: data.order_number,
       total,
@@ -149,7 +141,6 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     deliveryFee,
     total,
     discount,
-    promoCode: appliedPromoCode,
     payment,
   };
 }

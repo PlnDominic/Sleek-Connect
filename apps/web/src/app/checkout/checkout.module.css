@@ -555,30 +555,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.promo {
-  display: flex;
-  gap: 8px;
-}
-
-.promo input {
-  flex: 1;
-  min-width: 0;
-  height: 48px;
-  border: 1.5px solid transparent;
-  border-radius: var(--r-ctl);
-  padding: 0 16px;
-  font-size: 16px;
-  background: var(--fill);
-  outline: none;
-  transition: background 0.25s var(--ease), border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
-}
-
-.promo input:focus {
-  background: var(--card);
-  border-color: var(--c-accent);
-  box-shadow: 0 0 0 4px var(--ring);
-}
-
 .giftCheck {
   display: flex;
   align-items: flex-start;

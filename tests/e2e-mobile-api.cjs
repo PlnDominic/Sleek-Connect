@@ -1,6 +1,6 @@
 // The website endpoint the mobile app uses to send the Mobile Money prompt for an order it has placed with place_order.
 const { sql, admin, createClient, URL_, KEY } = require('./lib.cjs');
-const BASE = process.env.CHECKOUT_TEST_BASE_URL ?? 'http://localhost:3000';
+const BASE = process.env.TEST_BASE_URL ?? process.env.CHECKOUT_TEST_BASE_URL ?? 'http://localhost:3100';
 let failures = 0;
 const assert = (c, m) => { if (!c) { failures++; console.error('FAIL:', m); } else console.log('ok -', m); };
 const anon = createClient(URL_, KEY, { auth: { persistSession: false } });

@@ -70,7 +70,6 @@ export function CheckoutForm({ delivery, payments }: CheckoutFormProps) {
   const [error, setError] = useState<string | null>(null);
   const [cardNotice, setCardNotice] = useState(false);
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
-  const [promoCode, setPromoCode] = useState('');
   const [isGift, setIsGift] = useState(false);
   const [giftMessage, setGiftMessage] = useState('');
   const [placing, startPlacing] = useTransition();
@@ -203,7 +202,6 @@ export function CheckoutForm({ delivery, payments }: CheckoutFormProps) {
         payment: method === 'momo' ? { method: 'momo', network, wallet } : { method },
         items: orderedItems.map((i) => ({ slug: i.slug, size: i.sizeId, quantity: i.qty })),
         isGift,
-        promoCode: promoCode.trim() || undefined,
         giftMessage: giftMessage.trim() || undefined,
         saveAddress: signedIn && saveAddress,
         saveWallet: method === 'momo' && canSaveWallet && saveWallet,
@@ -220,7 +218,6 @@ export function CheckoutForm({ delivery, payments }: CheckoutFormProps) {
         deliveryFee: result.deliveryFee,
         total: result.total,
         discount: result.discount,
-        promoCode: result.promoCode,
         payment: result.payment,
         items: orderedItems,
       });
@@ -531,12 +528,6 @@ export function CheckoutForm({ delivery, payments }: CheckoutFormProps) {
         ))}
         {!placed && (
           <>
-            <div className={styles.promo}>
-              <label htmlFor="promo" className="visually-hidden">
-                Promo code
-              </label>
-              <input id="promo" type="text" placeholder="Promo code" value={promoCode} onChange={(e) => setPromoCode(e.target.value.toUpperCase())} />
-            </div>
             <label className={styles.giftCheck}>
               <input type="checkbox" name="gift" form="checkout-form" checked={isGift} onChange={(e) => setIsGift(e.target.checked)} />
               This is a gift (wrap it and hide prices)
@@ -555,18 +546,12 @@ export function CheckoutForm({ delivery, payments }: CheckoutFormProps) {
           </div>
           {placed && placed.discount > 0 && (
             <div>
-              <dt>Discount {placed.promoCode && <span className={styles.muted}>({placed.promoCode})</span>}</dt>
+              <dt>Discount</dt>
               <dd>−{formatPrice(placed.discount)}</dd>
             </div>
           )}
-          {!placed && promoCode.trim() && (
-            <div>
-              <dt>Promo code <span className={styles.muted}>({promoCode.trim()})</span></dt>
-              <dd>Applied when you review the total</dd>
-            </div>
-          )}
           <div className={styles.totalRow}>
-            <dt>{!placed && promoCode.trim() ? 'Total before promo code' : 'Total'}</dt>
+            <dt>Total</dt>
             <dd>{formatPriceOr(total, 'To be confirmed')}</dd>
           </div>
         </dl>
@@ -578,26 +563,11 @@ export function CheckoutForm({ delivery, payments }: CheckoutFormProps) {
             live={live}
             prompt={`Approve the ${networkLabel} prompt sent to ${walletDisplay} with your PIN. We never see your PIN.`}
             onRetry={() => setPlaced(null)}
-            onPay={async () => {
-              const response = await fetch('/api/payments/start', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ orderToken: placed.orderToken, method, network, wallet }),
-              });
-              const result = await response.json().catch(() => null) as { kind?: string; reason?: unknown; checkoutUrl?: unknown } | null;
-              if (!response.ok || result?.kind !== 'requested') {
-                throw new Error(typeof result?.reason === 'string' ? result.reason : 'We couldn’t start payment. Check your order status.');
-              }
-              const checkoutUrl = typeof result.checkoutUrl === 'string' ? result.checkoutUrl : undefined;
-              setPlaced((current) => current?.orderToken === placed.orderToken
-                ? { ...current, payment: { kind: 'requested', checkoutUrl } }
-                : current);
-            }}
           />
         ) : (
           <>
             <button type="submit" form="checkout-form" className={styles.payButton} disabled={items.length === 0 || placing || deliveryId === ''}>
-              {placing ? 'Placing your order...' : promoCode.trim() ? 'Review discounted total' : method === 'momo' ? `Pay with ${networkLabel}` : 'Pay by card'}
+              {placing ? 'Placing your order...' : method === 'momo' ? `Pay with ${networkLabel}` : 'Pay by card'}
             </button>
             {error && (
               <p role="alert" className={styles.error}>
@@ -632,14 +602,11 @@ interface OrderProgressProps {
   prompt: string;
   signedIn: boolean;
   onRetry: () => void;
-  onPay: () => Promise<void>;
 }
 
 /** What happened to the order after it was placed, kept up to date from the server. */
-function OrderProgress({ order, live, prompt, signedIn, onRetry, onPay }: OrderProgressProps) {
+function OrderProgress({ order, live, prompt, signedIn, onRetry }: OrderProgressProps) {
   const status = live?.status ?? 'pending_payment';
-  const [starting, setStarting] = useState(false);
-  const [paymentError, setPaymentError] = useState<string | null>(null);
   // With a hosted payment page, the shopper is sent there straight away (the button is there if the browser blocks it).
   const checkoutUrl = order.payment?.kind === 'requested' ? order.payment.checkoutUrl : undefined;
   useEffect(() => {
@@ -693,30 +660,6 @@ function OrderProgress({ order, live, prompt, signedIn, onRetry, onPay }: OrderP
         ) : (
           <button type="button" className={styles.retry} onClick={onRetry}>Try again</button>
         )}
-      </div>
-    );
-  }
-
-  if (!order.payment) {
-    return (
-      <div role="status" className={styles.statusPanel}>
-        <strong>Review your total</strong>
-        <span>Promo code {order.promoCode} applied. Your items are held until {heldUntil}.</span>
-        <button type="button" className={styles.retry} disabled={starting || !live || !!paymentStatus} onClick={async () => {
-          setStarting(true);
-          setPaymentError(null);
-          try {
-            await onPay();
-          } catch (cause) {
-            setPaymentError(cause instanceof Error ? cause.message : 'We couldn’t start payment. Check your order status.');
-          } finally {
-            setStarting(false);
-          }
-        }}>
-          {starting ? 'Starting payment…' : `Pay ${formatPriceOr(order.total, 'now')}`}
-        </button>
-        {paymentError && <span role="alert">{paymentError}</span>}
-        <Link href={`/orders/${order.orderToken}`} className={styles.statusLink}>Check payment status</Link>
       </div>
     );
   }

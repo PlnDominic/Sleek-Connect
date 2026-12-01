@@ -79,6 +79,7 @@
 --   20261207090000_notifications_no_public_grants.sql
 --   20261208090000_atomic_checkout_promotion.sql
 --   20261209090000_resumable_checkout.sql
+--   20261210090000_staff_read_gift_message.sql
 --   seed.reference.sql (categories, age groups and delivery settings; no sample products)
 
 -- ===========================================================================
@@ -19581,6 +19582,14 @@ as $$
   cross join public.store_settings st
   where o.public_token = p_order_token;
 $$;
+
+-- ===========================================================================
+-- 20261210090000_staff_read_gift_message.sql
+-- ===========================================================================
+
+-- The packing slip (Admin → Orders) reads the gift message. Without this grant the whole query was refused and every slip showed
+-- "Page not found". Row level security still limits which orders each signed-in person can read.
+grant select (gift_message) on public.orders to authenticated;
 
 -- ===========================================================================
 -- seed.reference.sql

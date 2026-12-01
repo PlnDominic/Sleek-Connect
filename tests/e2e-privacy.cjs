@@ -4,7 +4,7 @@ const path = require('path');
 const { execSync } = require('child_process');
 const { chromium } = require('playwright');
 const { sql, admin, createUser, staffSession } = require('./lib.cjs');
-const BASE = 'http://localhost:3000';
+const BASE = process.env.TEST_BASE_URL ?? 'http://localhost:3100';
 const OUT = process.argv[2] ?? path.resolve(__dirname, '.output');
 fs.mkdirSync(OUT, { recursive: true });
 let failures = 0;
@@ -91,6 +91,7 @@ async function placeAndPay(client, slug, { deliverIt = true } = {}) {
   await pe.getByLabel('Full name').fill('Esi Mensah');
   { const age = pe.getByRole('checkbox', { name: /accept the Terms of Service/ }); if (await age.count()) await age.check(); }
   await pe.getByLabel('Phone number').fill('024 555 0000');
+  await pe.getByLabel('Location', { exact: true }).fill('Osu');
   assert(await until(async () => (await pe.getByLabel('Wallet number').inputValue()) === '024 765 4321'), 'checkout fills in the default saved number');
   const picker = pe.getByLabel('Saved numbers');
   assert((await picker.locator('option:checked').textContent()).includes('•••• 4321') && (await pe.getByLabel('Save this number for next time').count()) === 0, 'it is picked in the list, and there is nothing new to save');
@@ -164,7 +165,8 @@ async function placeAndPay(client, slug, { deliverIt = true } = {}) {
   assert(ld.aggregateRating?.ratingValue === '5.0' && ld.aggregateRating.reviewCount === 1 && ld.review?.[0]?.author?.name === 'Ama O.', 'search engines get the rating in the structured data');
   await shot(guest, 'product-reviews');
   await go(ps, BASE + '/admin');
-  assert((await ps.getByText('Reviews to check').count()) === 1, 'the dashboard counts reviews to check');
+  // The dashboard lists only what is waiting, and the one review has been moderated.
+  assert((await ps.getByText('Reviews to check').count()) === 0, 'the dashboard drops reviews to check once none are waiting');
 
   // --- Your data: export and delete (FR-057) -----------------------------------------------------
   await placeAndPay(ama.client, 'whipped-shea-body-butter', { deliverIt: false });

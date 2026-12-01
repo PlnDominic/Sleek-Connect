@@ -1,6 +1,6 @@
 import 'server-only';
 import { cacheLife, cacheTag } from 'next/cache';
-import { categoryFromRow, departmentIds, productFromRow, productSelect, type Category, type Product } from '@sleek/shared';
+import { categoryFromRow, departmentIds, productFromRow, productSelect, readCataloguePages, type Category, type Product } from '@sleek/shared';
 import type { DeliveryConfig } from './delivery';
 import { photoUrl } from './photos';
 import { createSupabase } from './supabase/server';
@@ -148,7 +148,8 @@ export async function listProductSlugs(): Promise<string[]> {
   cacheLife('minutes');
   cacheTag('catalog');
 
-  const rows = unwrap(await createSupabase().from('products').select('slug'));
+  const supabase = createSupabase();
+  const rows = await readCataloguePages((from, to) => supabase.from('products').select('slug').order('slug').range(from, to));
   return rows.map((r) => r.slug);
 }
 
@@ -199,7 +200,10 @@ export async function allPublishedProducts(): Promise<Product[]> {
   cacheLife('minutes');
   cacheTag('catalog');
 
-  const rows = unwrap(await createSupabase().from('products').select(productColumns).order('name'));
+  const supabase = createSupabase();
+  const rows = await readCataloguePages((from, to) =>
+    supabase.from('products').select(productColumns).order('name').order('slug').range(from, to),
+  );
   return rows.map((r) => toProduct(r as ProductRow));
 }
 
@@ -214,10 +218,20 @@ export async function getCategories(): Promise<Category[]> {
 
 /** The departments and categories the menus offer: only those with a published product, so no link leads to an empty page. */
 export async function getShopMenu() {
-  const [categories, products] = await Promise.all([getCategories(), allPublishedProducts()]);
+  'use cache';
+  cacheLife('minutes');
+  cacheTag('catalog');
+
+  const supabase = createSupabase();
+  const [categories, products] = await Promise.all([
+    getCategories(),
+    readCataloguePages((from, to) => supabase.from('products').select('department, category_id').order('slug').range(from, to)),
+  ]);
+  const categoryIds = new Set(products.map((product) => product.category_id));
+  const departments = new Set(products.map((product) => product.department));
   return {
-    categories: categories.filter((c) => products.some((p) => p.category === c.id && p.department === c.department)),
-    departments: departmentIds.filter((d) => products.some((p) => p.department === d)),
+    categories: categories.filter((category) => categoryIds.has(category.id)),
+    departments: departmentIds.filter((department) => departments.has(department)),
   };
 }
 

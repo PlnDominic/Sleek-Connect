@@ -1,22 +1,12 @@
 import { AnalyticsChoicesButton } from './AnalyticsConsent';
 import Link from 'next/link';
-import { paymentMethodsLine } from '@sleek/shared';
+import { departmentLabels, paymentMethodsLine } from '@sleek/shared';
+import { getShopMenu } from '@/lib/catalog';
 import { businessDetails } from '@/lib/legal';
 import { Logo } from './Logo';
 import styles from './chrome.module.css';
 
 const columns = [
-  {
-    title: 'Shop',
-    links: [
-      { label: 'All products', href: '/shop' },
-      { label: 'Beauty', href: '/shop/beauty' },
-      { label: 'Baby & Kids', href: '/shop/kids' },
-      { label: 'Home & Groceries', href: '/shop/home' },
-      { label: 'Fashion & Accessories', href: '/shop/fashion' },
-      { label: 'Skin type finder', href: '/skin-finder' },
-    ],
-  },
   {
     title: 'Help',
     links: [
@@ -38,7 +28,16 @@ const columns = [
   },
 ];
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const { departments } = await getShopMenu();
+  const shop = {
+    title: 'Shop',
+    links: [
+      { label: 'All products', href: '/shop' },
+      ...departments.map((department) => ({ label: departmentLabels[department], href: `/shop/${department}` })),
+      ...(departments.includes('beauty') ? [{ label: 'Skin type finder', href: '/skin-finder' }] : []),
+    ],
+  };
   const business = businessDetails();
   // Who runs the store, when the company details are set (the terms and privacy notice use the same ones).
   const operator = [business.name, business.address].filter(Boolean).join(', ');
@@ -53,7 +52,7 @@ export function SiteFooter() {
           </span>
         </div>
         <div className={styles.footerLinks}>
-          {columns.map((col) => (
+          {[shop, ...columns].map((col) => (
             <nav key={col.title} aria-label={col.title} className={styles.footerCol}>
               <strong>{col.title}</strong>
               {col.links.map((link) => (
