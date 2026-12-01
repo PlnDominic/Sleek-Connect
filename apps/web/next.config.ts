@@ -80,6 +80,14 @@ const nextConfig: NextConfig = {
     return [
       // "Shop by age" was removed; old links and search results go to the kids' department.
       { source: '/shop-by-age/:path*', destination: '/shop/kids', permanent: true },
+      // Supabase doesn't accept the vercel.app sign-in return address and drops staff on the home page, so the console moves to
+      // the real domain before sign-in starts. Only /admin: payment callbacks may still use the vercel.app address.
+      {
+        source: '/admin/:path*',
+        has: [{ type: 'host', value: 'sleekconnectstore.vercel.app' }],
+        destination: 'https://www.sleekconnectstore.com/admin/:path*',
+        permanent: false,
+      },
     ];
   },
 };

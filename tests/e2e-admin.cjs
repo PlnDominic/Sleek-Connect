@@ -46,6 +46,9 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png`, fullP
   const redirectTo = auth && new URL(auth.searchParams.get('redirect_to'));
   assert(auth?.searchParams.get('provider') === 'google' && redirectTo?.pathname === '/auth/callback' && redirectTo.searchParams.get('next') === '/admin', 'Google sign-in returns to the console');
   assert(!redirectTo.searchParams.has('consent') && !auth.searchParams.has('prompt'), 'staff aren’t asked for shopper consent, and Google picks the signed-in account');
+  // The vercel.app address isn't an accepted sign-in return address, so the console moves to the real domain first.
+  const moved = await new Promise((resolve, reject) => require('http').get(BASE + '/admin/orders', { headers: { host: 'sleekconnectstore.vercel.app' } }, (res) => resolve(res.headers.location)).on('error', reject));
+  assert(moved === 'https://www.sleekconnectstore.com/admin/orders', `the console on vercel.app moves to the real domain before sign-in (${moved})`);
   const failed = await ctx();
   await go(failed, BASE + '/auth/callback?code=bogus&next=/admin');
   assert(failed.url().endsWith('/admin?error=signin') && await failed.getByText('We couldn’t complete that sign-in').isVisible(), 'a failed Google sign-in returns to the staff sign-in with a message');
