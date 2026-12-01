@@ -307,7 +307,7 @@ async function OrderDetails({ params }: { params: PageProps<'/orders/[token]'>['
               />
             )}
             {order.status === 'pending_payment' && order.payment_method !== 'cod' && provider?.hostedCheckout && (
-              <PayNow token={token} network={order.momo_network} card={provider.supportsCard} />
+              <PayNow token={token} />
             )}
             {order.can_cancel && <CancelOrder token={token} paid={Boolean(order.paid_at)} />}
             {canReturn && (

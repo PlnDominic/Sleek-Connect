@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
-import { canonicalArea, estimate, formatPrice, momoNetworks, quote, suggestAreas, type DeliveryConfig, type MomoNetwork } from '@sleek/shared';
-import { purchaseUnits, useBag } from '@sleek/shared/bag';
+import { canonicalArea, formatPrice, quote, suggestAreas, type DeliveryConfig } from '@sleek/shared';
+import { useBag } from '@sleek/shared/bag';
 import { AppleButton, GoogleButton } from '@/components/SocialButtons';
 import { AppText } from '@/components/AppText';
 import { Button, Card, Checkbox, Choices, Field, Notice } from '@/components/Form';
@@ -13,7 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { bagLineChanges, refreshBagLines } from '@/lib/bag-checkout';
 import { markPurchasePaid, rememberPurchase } from '@/lib/bag-purchases';
 import { readDeliveryArea, rememberDeliveryArea } from '@/lib/delivery-area';
-import { getDeliveryConfig, getPaymentOptions, notifyCodOrder, openPaymentPage, placeOrder, requestPayment, selectDeliveryQuote, type PaymentOptions, type PaymentRequest, type PlacedOrder } from '@/lib/checkout';
+import { getDeliveryConfig, getPaymentOptions, openPaymentPage, placeOrder, requestPayment, selectDeliveryQuote, type PaymentOptions, type PaymentRequest, type PlacedOrder } from '@/lib/checkout';
 import { checkoutPaymentState, getOrderStatus, rememberOrder } from '@/lib/orders';
 import { registerForPush } from '@/lib/push';
 import { siteAddress } from '@/lib/site';
@@ -33,7 +33,7 @@ interface SavedAddress {
   directions: string | null;
 }
 
-/** Details, delivery and Mobile Money in one screen; then waits for the shopper to approve the prompt on their phone. */
+/** Delivery details in one screen; the shopper then pays on the payment partner's page. */
 export default function CheckoutScreen() {
   const styles = useStyles(makeStyles);
   const top = useScreenTop();
@@ -69,10 +69,9 @@ export default function CheckoutScreen() {
   );
 }
 
-/** An order that has been placed, with the payer to charge and what happened to the first payment prompt. */
+/** An order that has been placed, and what happened when payment was first started. */
 interface Placed {
   order: PlacedOrder;
-  payer: { network: MomoNetwork; wallet: string } | { card: true };
   prompt: PaymentRequest | null;
 }
 
@@ -132,23 +131,18 @@ function Details({
   const [area, setArea] = useState(readDeliveryArea);
   const [directions, setDirections] = useState('');
   const [gps, setGps] = useState('');
-  const [preferredOption, setPreferredOption] = useState('');
-  const [payWith, setPayWith] = useState<'momo' | 'card' | 'cod'>('momo');
-  const [network, setNetwork] = useState<MomoNetwork>('mtn');
-  const [wallet, setWallet] = useState('');
-  const { replaceDetails, removePurchased } = useBag();
+  const { replaceDetails } = useBag();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const soldOut = items.some((i) => i.inStock === false);
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [selectedAddress, setSelectedAddress] = useState('');
   const [saveAddress, setSaveAddress] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<Partial<Record<'name' | 'phone' | 'email' | 'area' | 'wallet' | 'terms', string>>>({});
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<'name' | 'phone' | 'email' | 'area' | 'terms', string>>>({});
   const nameInput = useRef<TextInputInstance>(null);
   const phoneInput = useRef<TextInputInstance>(null);
   const emailInput = useRef<TextInputInstance>(null);
   const areaInput = useRef<TextInputInstance>(null);
-  const walletInput = useRef<TextInputInstance>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   const editedAddress = useRef(false);
   const submitting = useRef(false);
@@ -167,20 +161,17 @@ function Details({
     if (address?.area) rememberDeliveryArea(address.area);
   }
 
-  // Signed-in shoppers start with their saved address and Mobile Money number.
+  // Signed-in shoppers start with their saved address.
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
     void (async () => {
-      const [address, method] = await Promise.all([
-        supabase
-          .from('customer_addresses')
-          .select('id, label, recipient_name, phone, area, ghanapost_gps, directions')
-          .order('is_default', { ascending: false })
-          .order('updated_at', { ascending: false })
-          .limit(20),
-        supabase.from('saved_payment_methods').select('network, wallet_number').order('is_default', { ascending: false }).limit(1).maybeSingle(),
-      ]);
+      const address = await supabase
+        .from('customer_addresses')
+        .select('id, label, recipient_name, phone, area, ghanapost_gps, directions')
+        .order('is_default', { ascending: false })
+        .order('updated_at', { ascending: false })
+        .limit(20);
       if (cancelled) return;
       const saved = (address.data ?? []) as SavedAddress[];
       setAddresses(saved);
@@ -193,13 +184,6 @@ function Details({
         setArea((v) => v || a.area || '');
         setDirections((v) => v || (a.directions ?? ''));
         setGps((v) => v || (a.ghanapost_gps ?? ''));
-      }
-      const m = method.data as { network: MomoNetwork; wallet_number: string } | null;
-      if (m) {
-        if (!editedAddress.current) {
-          setNetwork(m.network);
-          setWallet((v) => v || m.wallet_number);
-        }
       }
     })();
     return () => { cancelled = true; };
@@ -214,7 +198,8 @@ function Details({
       }),
     [delivery, area, subtotal],
   );
-  const chosen = selectDeliveryQuote(quotes, preferredOption);
+  // Shoppers aren't asked how soon: the first option available for their area is used.
+  const chosen = selectDeliveryQuote(quotes, '');
   const optionId = chosen?.option.id ?? '';
   const fee = chosen?.q.available ? chosen.q.fee : null;
   // Listed areas that match what has been typed; tapping one fills in the exact spelling the store prices by.
@@ -223,18 +208,9 @@ function Details({
   // Any location can be typed. One that isn't on our list is delivered to at the option's standard fee.
   const areaListed = delivery.areas.some((a) => a.name === canonicalArea(delivery, area));
 
-  // Pay on delivery needs a known total, and may be capped by the store.
-  const codSetting = delivery.payOnDelivery;
-  const total = fee === null ? null : subtotal + fee;
-  const codBlocked =
-    total === null ? 'Enter your location first.' : codSetting.maxGhs !== null && total > codSetting.maxGhs ? `Available for orders up to ${formatPrice(codSetting.maxGhs)}.` : null;
-  const cod = payWith === 'cod' && codSetting.enabled && codBlocked === null;
   const online = payments.data?.online === true && !payments.error && !payments.refreshing;
-  const card = online && payments.data?.card === true;
-  const cardPay = payWith === 'card' && card;
-  const paymentReady = cod || (online && (payWith === 'momo' || cardPay));
 
-  const canPlace = !soldOut && !busy && !!chosen && paymentReady;
+  const canPlace = !soldOut && !busy && !!chosen && online;
 
   async function submit() {
     if (!canPlace || submitting.current) return;
@@ -245,10 +221,9 @@ function Details({
     if (phone.replace(/\D/g, '').length < 9) errors.phone = 'Enter a phone number we can call for delivery.';
     if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) errors.email = 'Check the email address, or leave it empty.';
     if (area.trim().length < 2) errors.area = 'Enter the area where you want delivery.';
-    if (!cod && !cardPay && wallet.replace(/\D/g, '').length < 9) errors.wallet = 'Enter the Mobile Money number you will pay from.';
     setFieldErrors(errors);
     if (errors.terms) return scroll.current?.scrollTo({ y: 0 });
-    const first = errors.name ? nameInput : errors.phone ? phoneInput : errors.email ? emailInput : errors.area ? areaInput : errors.wallet ? walletInput : null;
+    const first = errors.name ? nameInput : errors.phone ? phoneInput : errors.email ? emailInput : errors.area ? areaInput : null;
     if (first) return first.current?.focus();
     submitting.current = true;
     setBusy(true);
@@ -264,23 +239,14 @@ function Details({
       const order = await placeOrder({
         customer: { name: name.trim(), phone: phone.trim(), email: email.trim() || undefined, area: canonicalArea(delivery, area), ghanapostGps: gps.trim() || undefined, directions: directions.trim() || undefined, adultConfirmed: !!(user && consented) || adult },
         deliveryOption: optionId,
-        payment: cod ? { cod: true } : cardPay ? { card: true } : { network, wallet: wallet.trim() },
         items: items.map((i) => ({ slug: i.slug, size: i.sizeId, quantity: i.qty })),
         saveAddress: Boolean(user && saveAddress),
       });
       rememberOrder({ token: order.orderToken, orderNumber: order.orderNumber });
       // Asking now is the moment shoppers expect updates; "no" never blocks the order.
       void registerForPush(order.orderToken);
-      if (cod) {
-        // Nothing to charge: staff call to confirm, and the rider collects the cash.
-        void notifyCodOrder(order.orderToken);
-        removePurchased(items.flatMap(purchaseUnits));
-        router.replace({ pathname: '/orders/[token]', params: { token: order.orderToken } });
-        return;
-      }
       rememberPurchase(order.orderToken, items);
-      const payer = cardPay ? ({ card: true } as const) : { network, wallet: wallet.trim() };
-      onPlaced({ order, payer, prompt: null });
+      onPlaced({ order, prompt: null });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'We couldn’t place your order. Please try again.');
     } finally {
@@ -373,8 +339,6 @@ function Details({
             error={fieldErrors.phone}
             value={phone}
             onChangeText={(value) => { editedAddress.current = true; setPhone(value); setFieldErrors((current) => ({ ...current, phone: undefined })); }}
-            // Most shoppers pay from the number they gave for delivery, so offer it for Mobile Money once they leave this field.
-            onBlur={() => setWallet((v) => v || phone.trim())}
             keyboardType="phone-pad"
             autoComplete="tel"
             textContentType="telephoneNumber"
@@ -404,65 +368,6 @@ function Details({
           {user && !selectedAddress && <Checkbox checked={saveAddress} onChange={setSaveAddress}><AppText>Save this address for next time</AppText></Checkbox>}
         </Card>
 
-        <Card title="Delivery">
-          <Choices
-            label="How soon"
-            value={optionId}
-            onChange={setPreferredOption}
-            options={quotes.map(({ option, q }) => ({
-              id: option.id,
-              label: option.label,
-              sub: q.available ? `${q.free ? 'Free' : q.fee === null ? 'Fee to be confirmed' : formatPrice(q.fee)} · ${estimate(option, new Date())}` : 'Not available here right now',
-              disabled: !q.available,
-            }))}
-          />
-        </Card>
-
-        <Card title="Payment">
-          {online && payWith === 'card' && !card ? (
-            <>
-              <Notice>Card payment is currently unavailable.</Notice>
-              <Button label="Switch to Mobile Money" kind="secondary" onPress={() => setPayWith('momo')} />
-            </>
-          ) : null}
-          {codSetting.enabled || card ? (
-            <Choices
-              label="How you pay"
-              value={payWith}
-              onChange={setPayWith}
-              options={[
-                { id: 'momo', label: 'Mobile Money', sub: 'You confirm on your phone, sometimes with a code first, then your Mobile Money PIN', disabled: !online },
-                ...(card ? [{ id: 'card' as const, label: 'Card', sub: 'Visa or Mastercard, on our payment partner’s secure page' }] : []),
-                ...(codSetting.enabled
-                  ? [{ id: 'cod' as const, label: 'Pay on delivery', sub: codBlocked ?? 'Pay cash to the rider. We call you to confirm first.', disabled: codBlocked !== null }]
-                  : []),
-              ]}
-            />
-          ) : null}
-          {cod ? (
-            <AppText size={13} color={colors.textMuted}>
-              We’ll call you to confirm the order before we pack it. Have {total === null ? 'the total' : formatPrice(total)} in cash ready for the rider.
-            </AppText>
-          ) : cardPay ? (
-            <AppText size={13} color={colors.textMuted}>
-              You’ll enter your card on our payment partner’s secure page. We never see or store your card details.
-            </AppText>
-          ) : online && payWith === 'momo' ? (
-            <>
-              <Choices label="Network" value={network} onChange={setNetwork} options={momoNetworks.map((n) => ({ id: n.id, label: n.label }))} />
-              <Field label="Mobile Money number" inputRef={walletInput} error={fieldErrors.wallet} value={wallet} onChangeText={(value) => { setWallet(value); setFieldErrors((current) => ({ ...current, wallet: undefined })); }} keyboardType="phone-pad" />
-              {phone.trim() && wallet.trim() !== phone.trim() ? (
-                <Pressable accessibilityRole="button" onPress={() => setWallet(phone.trim())} style={styles.sameAsPhone}>
-                  <AppText size={13} weight="semibold" color={colors.accent}>
-                    Use my phone number
-                  </AppText>
-                </Pressable>
-              ) : null}
-            </>
-          ) : null}
-        </Card>
-
-
         <Card>
           <Row label="Subtotal" value={formatPrice(subtotal)} />
           <Row label="Delivery" value={fee === null ? 'To be confirmed' : fee === 0 ? 'Free' : formatPrice(fee)} />
@@ -476,7 +381,7 @@ function Details({
         {error && <Notice>{error}</Notice>}
       </ScrollView>
       <BottomBar>
-        <Button label={busy ? 'Checking your order…' : cod ? 'Place order, pay on delivery' : 'Review order total'} onPress={() => void submit()} disabled={!canPlace} busy={busy} />
+        <Button label={busy ? 'Checking your order…' : 'Review order total'} onPress={() => void submit()} disabled={!canPlace} busy={busy} />
       </BottomBar>
     </KeyboardAvoidingView>
   );
@@ -501,7 +406,7 @@ function Row({ label, value, bold }: { label: string; value: string; bold?: bool
 function Waiting({ placed, onRetryDetails }: { placed: Placed; onRetryDetails: () => void }) {
   const colors = useColors();
   const styles = useStyles(makeStyles);
-  const { order, payer } = placed;
+  const { order } = placed;
   const top = useScreenTop();
   const [prompt, setPrompt] = useState(placed.prompt);
   const [sending, setSending] = useState(false);
@@ -532,7 +437,7 @@ function Waiting({ placed, onRetryDetails }: { placed: Placed; onRetryDetails: (
     if (sending || error || data?.status !== 'pending_payment' || data.paymentStatus !== null) return;
     setSending(true);
     try {
-      setPrompt(await requestPayment(order.orderToken, payer));
+      setPrompt(await requestPayment(order.orderToken));
       await refetch();
     } finally {
       setSending(false);
@@ -582,7 +487,7 @@ function Waiting({ placed, onRetryDetails }: { placed: Placed; onRetryDetails: (
             <AppText size={14} color={colors.textMuted}>
               {checkoutUrl
                 ? 'Finish paying on our payment partner’s page. This screen updates by itself once the payment goes through.'
-                : 'Check your phone and approve the Mobile Money prompt. This screen updates by itself.'}
+                : 'Complete the payment. This screen updates by itself.'}
             </AppText>
             {checkoutUrl ? <Button label="Open the payment page" onPress={() => void openPaymentPage(checkoutUrl)} /> : null}
             <AppText size={13} color={colors.textMuted}>
@@ -614,7 +519,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   thumb: { width: 48, height: 48, borderRadius: 6 },
   total: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   hidden: { display: 'none' },
-  sameAsPhone: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.canvas },
 });

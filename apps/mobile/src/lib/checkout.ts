@@ -1,5 +1,5 @@
 import * as WebBrowser from 'expo-web-browser';
-import type { DeliveryConfig, DeliveryOption, DeliveryQuote, MomoNetwork } from '@sleek/shared';
+import type { DeliveryConfig, DeliveryOption, DeliveryQuote } from '@sleek/shared';
 import { siteAddress, siteConfigured } from './site';
 import { supabase } from './supabase';
 
@@ -49,7 +49,6 @@ export function selectDeliveryQuote(quotes: { option: DeliveryOption; q: Deliver
 export interface PlaceOrderInput {
   customer: { name: string; phone: string; email?: string; area: string; ghanapostGps?: string; directions?: string; adultConfirmed: boolean };
   deliveryOption: string;
-  payment: { network: MomoNetwork; wallet: string } | { card: true } | { cod: true };
   items: { slug: string; size?: string; quantity: number }[];
   saveAddress?: boolean;
 }
@@ -80,12 +79,8 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlacedOrder> {
       adult_confirmed: input.customer.adultConfirmed,
     },
     p_delivery_option: input.deliveryOption,
-    p_payment:
-      'cod' in input.payment
-        ? { method: 'cod' }
-        : 'card' in input.payment
-          ? { method: 'card' }
-          : { method: 'momo', network: input.payment.network, wallet: input.payment.wallet },
+    // How to pay is chosen on the payment partner's page, so no network or number is sent.
+    p_payment: { method: 'momo' },
     p_items: input.items.map((i) => ({ slug: i.slug, size: i.size ?? null, quantity: i.quantity })),
     p_is_gift: false,
   };
@@ -115,20 +110,6 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlacedOrder> {
     orderNumber: order.order_number, orderToken: order.order_token, reservedUntil: order.reserved_until,
     subtotal: order.subtotal_ghs, total: order.total_ghs, deliveryFee: order.delivery_fee_ghs, discount: Number(order.discount_ghs ?? 0),
   };
-}
-
-/** Tells the website a pay on delivery order was placed, so the shopper's email and the store's alert go out now. */
-export async function notifyCodOrder(orderToken: string): Promise<void> {
-  if (!siteConfigured) return;
-  try {
-    await fetch(siteAddress('/api/payments/cod'), {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ orderToken }),
-    });
-  } catch {
-    // Best effort: the order is placed, and the scheduled sender picks its emails up anyway.
-  }
 }
 
 export type PaymentRequest =
@@ -177,19 +158,19 @@ export async function getPaymentPage(orderToken: string): Promise<string | null>
   return result.checkoutUrl ?? null;
 }
 
-/** Asks the website to send the Mobile Money prompt for an order that has been placed. */
-export async function requestPayment(orderToken: string, payment: { network: MomoNetwork; wallet: string } | { card: true }): Promise<PaymentRequest> {
+/** Asks the website to start payment for an order that has been placed. */
+export async function requestPayment(orderToken: string): Promise<PaymentRequest> {
   if (!siteConfigured) return { kind: 'unavailable', reason: 'Payment isn’t set up in this version of the app yet.' };
   try {
     const response = await fetch(siteAddress('/api/payments/start'), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify('card' in payment ? { orderToken, method: 'card' } : { orderToken, method: 'momo', network: payment.network, wallet: payment.wallet }),
+      body: JSON.stringify({ orderToken, method: 'momo' }),
     });
     const body = (await response.json()) as PaymentRequest;
     if (body && typeof body === 'object' && 'kind' in body) return body;
   } catch {
     // Offline or the site is unreachable.
   }
-  return { kind: 'failed', reason: 'We couldn’t reach the store to send the payment prompt. Check your connection and try again.' };
+  return { kind: 'failed', reason: 'We couldn’t reach the store to start the payment. Check your connection and try again.' };
 }

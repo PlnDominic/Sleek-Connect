@@ -50,7 +50,7 @@ export default async function CheckoutPage() {
         <h1 className={styles.title}>Checkout</h1>
         <p className={styles.subtitle}>Delivery, payment and a quick look at your order.</p>
       </div>
-      <CheckoutForm delivery={delivery} payments={{ card: provider?.supportsCard ?? false, hosted: provider?.hostedCheckout ?? false }} />
+      <CheckoutForm delivery={delivery} hosted={provider?.hostedCheckout ?? false} />
       <SiteFooter />
     </div>
   );

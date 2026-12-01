@@ -81,7 +81,7 @@ export default async function ReturnPage({ params, searchParams }: PageProps<'/a
               </>
             )}
             <dt>Paid with</dt>
-            <dd>{r.orders?.payment_method === 'momo' ? `Mobile Money${r.orders.momo_network ? ` (${r.orders.momo_network.toUpperCase()})` : ''}` : 'Card'}</dd>
+            <dd>{r.orders?.payment_method === 'momo' ? (r.orders.momo_network ? `Mobile Money (${r.orders.momo_network.toUpperCase()})` : 'Online payment') : 'Card'}</dd>
           </dl>
           <h3>Items</h3>
           <ul>
@@ -209,7 +209,7 @@ export default async function ReturnPage({ params, searchParams }: PageProps<'/a
           <h2>Refund</h2>
           <p className={styles.muted}>
             Send {r.refund_amount_ghs === null ? 'the refund' : formatPrice(r.refund_amount_ghs)} to the customer’s{' '}
-            {r.orders?.payment_method === 'momo' ? 'Mobile Money wallet' : 'card'}, then record the transaction ID here.
+            {r.orders?.payment_method === 'momo' ? (r.orders.momo_network ? 'Mobile Money wallet' : 'wallet or card') : 'card'}, then record the transaction ID here.
           </p>
           <ActionForm action={markRefunded.bind(null, id, r.case_number)}>
             <label className={styles.field}>

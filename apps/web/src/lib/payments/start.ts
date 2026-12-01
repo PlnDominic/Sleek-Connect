@@ -24,7 +24,8 @@ export async function resumeOrderPayment(token: string): Promise<string | null> 
  */
 export async function startOrderPayment(
   order: { token: string; number: string; total: number | null },
-  payer: { method: 'momo'; network: MomoNetwork; wallet: string } | { method: 'card' },
+  // Network and number only pre-fill the partner's page; installed apps still send them.
+  payer: { method: 'momo'; network?: MomoNetwork; wallet?: string } | { method: 'card' },
 ): Promise<OnlinePaymentStart> {
   const admin = createAdminSupabase();
   // Nothing to charge with, or no amount to charge: cancel the order now so its stock is released, rather than leave it waiting.

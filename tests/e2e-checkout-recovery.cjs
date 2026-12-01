@@ -17,11 +17,9 @@ const base = process.env.TEST_BASE_URL ?? process.env.CHECKOUT_TEST_BASE_URL ?? 
     await page.getByLabel('Full name').fill('Checkout Recovery Test');
     await page.getByLabel('Phone number').fill(phone);
     await page.getByLabel('Location', { exact: true }).fill('Osu');
-    await page.getByRole('radio', { name: /Same day/ }).check();
-    await page.getByLabel('Wallet number').fill(phone);
     assert.equal(await page.getByLabel('Promo code').count(), 0, 'checkout has no promo code field');
-    await page.getByRole('button', { name: 'Pay with MTN MoMo' }).click();
-    await page.getByText('Check your phone', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Continue to payment', exact: true }).click();
+    await page.getByText('Waiting for payment', { exact: true }).waitFor();
     const orderId = sql(`select id from public.orders where phone = '${phone}'`);
     assert.match(orderId, /^[0-9a-f-]{36}$/);
     assert.equal(sql(`select amount_ghs from public.payments where order_id = '${orderId}'`), '80.00');

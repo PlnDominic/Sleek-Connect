@@ -118,12 +118,10 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png`, fullP
   { const age = shopper.getByRole('checkbox', { name: /accept the Terms of Service/ }); if (await age.count()) await age.check(); }
   await shopper.getByLabel('Phone number').fill('024 123 4567');
   await shopper.getByLabel('Location', { exact: true }).fill('Osu');
-  await shopper.getByRole('radio', { name: /Same day/ }).check();
-  await shopper.getByLabel('Wallet number').fill('024 765 4321');
   await shopper.getByLabel('This is a gift (wrap it and hide prices)').check();
-  await shopper.getByRole('button', { name: 'Pay with MTN MoMo' }).click();
+  await shopper.getByRole('button', { name: 'Continue to payment', exact: true }).click();
   const panel = shopper.locator('aside:visible').getByRole('status');
-  await panel.filter({ hasText: 'Check your phone' }).waitFor();
+  await panel.filter({ hasText: 'Waiting for payment' }).waitFor();
   const orderNumber = (await panel.textContent()).match(/SC-\d+/)[0];
   execSync(`npm run -s payments:simulate -- ${orderNumber} succeeded`, { cwd: ROOT });
   await panel.filter({ hasText: 'Payment received' }).waitFor({ timeout: 10000 });

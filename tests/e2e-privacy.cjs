@@ -84,7 +84,7 @@ async function placeAndPay(client, slug, { deliverIt = true } = {}) {
   assert((await card.textContent()).includes('•••• 4321') && !(await card.textContent()).includes('765') && (await card.textContent()).includes('Default'), 'the saved number shows only its last four digits, as the default');
   await shot(pe, 'payment-methods');
 
-  // At checkout the saved number is ready; a new number can be saved too.
+  // Checkout no longer asks for a number: the shopper pays on the payment partner's page.
   await go(pe, BASE + '/products/argan-hair-oil');
   await pe.getByRole('button', { name: 'Add to bag' }).click();
   await go(pe, BASE + '/checkout');
@@ -92,20 +92,13 @@ async function placeAndPay(client, slug, { deliverIt = true } = {}) {
   { const age = pe.getByRole('checkbox', { name: /accept the Terms of Service/ }); if (await age.count()) await age.check(); }
   await pe.getByLabel('Phone number').fill('024 555 0000');
   await pe.getByLabel('Location', { exact: true }).fill('Osu');
-  assert(await until(async () => (await pe.getByLabel('Wallet number').inputValue()) === '024 765 4321'), 'checkout fills in the default saved number');
-  const picker = pe.getByLabel('Saved numbers');
-  assert((await picker.locator('option:checked').textContent()).includes('•••• 4321') && (await pe.getByLabel('Save this number for next time').count()) === 0, 'it is picked in the list, and there is nothing new to save');
-  await pe.getByLabel('Wallet number').fill('050 111 2222');
-  await pe.getByRole('radio', { name: 'Telecel Cash' }).check();
-  const saveBox = pe.getByLabel('Save this number for next time');
-  assert(await saveBox.isChecked(), 'a new number offers to be saved, ticked by default');
-  await shot(pe, 'checkout-saved-number');
-  await pe.getByRole('button', { name: 'Pay with Telecel Cash' }).click();
-  await pe.locator('aside:visible').getByRole('status').filter({ hasText: 'Check your phone' }).waitFor();
-  assert(await until(() => sql(`select count(*) from public.saved_payment_methods where user_id = '${esi.id}'`) === '2'), 'placing the order saves the new number');
-  assert(sql(`select network from public.saved_payment_methods where user_id = '${esi.id}' and wallet_number = '050 111 2222'`) === 'telecel', 'with its network');
+  assert((await pe.getByLabel('Wallet number').count()) === 0, 'checkout does not ask for a Mobile Money number');
+  await shot(pe, 'checkout-no-number');
+  await pe.getByRole('button', { name: 'Continue to payment', exact: true }).click();
+  await pe.locator('aside:visible').getByRole('status').filter({ hasText: 'Waiting for payment' }).waitFor();
+  assert((await esi.client.rpc('save_payment_method', { p: { network: 'telecel', wallet_number: '050 111 2222' } })).error === null, 'a second number is saved');
   await go(pe, BASE + '/account/payment-methods');
-  await main(pe).getByRole('listitem', { name: /Telecel/ }).getByRole('button', { name: 'Remove' }).click();
+  await main(pe).getByRole('listitem', { name: /2222/ }).getByRole('button', { name: 'Remove' }).click();
   assert(await until(async () => (await main(pe).getByRole('listitem').count()) === 1), 'a number can be removed');
 
   // --- Reviews with moderation (FR-065) ----------------------------------------------------------

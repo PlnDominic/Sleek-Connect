@@ -18,13 +18,11 @@ const simulate = (order, status, extra = '') => {
 const env = Object.fromEntries(fs.readFileSync(ROOT + '/apps/web/.env.local', 'utf8').split('\n').filter(l => l.includes('=') && !l.startsWith('#')).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
 const stock = (slug, size = '') => sql(`select on_hand || '/' || reserved from public.inventory_levels i join public.products p on p.id = i.product_id where p.slug = '${slug}' and i.size_code = '${size}'`);
 
-async function fillDetails(page, { option = 'Same day', email } = {}) {
+async function fillDetails(page, { email } = {}) {
   await page.getByLabel('Full name').fill('Ama Owusu');
   await page.getByLabel('Phone number').fill('024 123 4567');
   if (email) await page.getByLabel('Email (optional)').fill(email);
   await page.getByLabel('Location', { exact: true }).fill('Osu');
-  await page.getByRole('radio', { name: new RegExp(option) }).check();
-  await page.getByLabel('Wallet number').fill('024 765 4321');
 }
 async function go(page, url) {
   await page.goto(url, { waitUntil: 'load' });
@@ -117,7 +115,7 @@ const statusPanel = (page) => page.locator('aside:visible').getByRole('status').
   });
   await go(page, BASE + '/checkout');
   await fillDetails(page);
-  await page.getByRole('button', { name: 'Pay with MTN MoMo' }).click();
+  await page.getByRole('button', { name: 'Continue to payment', exact: true }).click();
   const alert = page.locator('aside:visible').getByRole('alert');
   await alert.waitFor();
   assert((await alert.textContent()) === 'Wooden Number Puzzle is sold out.', `database refuses sold-out stock (${await alert.textContent()})`);
@@ -136,8 +134,8 @@ const statusPanel = (page) => page.locator('aside:visible').getByRole('status').
   await go(page, BASE + '/checkout');
   assert(await page.getByLabel('Email (optional)').isVisible(), 'checkout asks for an optional email');
   await fillDetails(page, { email: 'Ama.Guest@Example.com' });
-  await page.getByRole('button', { name: 'Pay with MTN MoMo' }).click();
-  await statusPanel(page).filter({ hasText: 'Check your phone' }).waitFor();
+  await page.getByRole('button', { name: 'Continue to payment', exact: true }).click();
+  await statusPanel(page).filter({ hasText: 'Waiting for payment' }).waitFor();
   const text = await statusPanel(page).textContent();
   const order1 = text.match(/SC-\d+/)?.[0];
   assert(!!order1 && /held until \d{1,2}:\d{2}/.test(text), `payment requested for ${order1}, held-until shown`);
@@ -177,8 +175,8 @@ const statusPanel = (page) => page.locator('aside:visible').getByRole('status').
   const serumBefore = stock('vitamin-c-brightening-serum', '30');
   await go(page, BASE + '/checkout');
   await fillDetails(page);
-  await page.getByRole('button', { name: 'Pay with MTN MoMo' }).click();
-  await statusPanel(page).filter({ hasText: 'Check your phone' }).waitFor();
+  await page.getByRole('button', { name: 'Continue to payment', exact: true }).click();
+  await statusPanel(page).filter({ hasText: 'Waiting for payment' }).waitFor();
   const order2 = (await statusPanel(page).textContent()).match(/SC-\d+/)?.[0];
   console.log('   simulate:', simulate(order2, 'failed'));
   await statusPanel(page).filter({ hasText: 'Checking your payment' }).waitFor({ timeout: 10000 });
@@ -191,8 +189,8 @@ const statusPanel = (page) => page.locator('aside:visible').getByRole('status').
   // Wrong amount: flagged for review, not marked paid
   await go(page, BASE + '/checkout');
   await fillDetails(page);
-  await page.getByRole('button', { name: 'Pay with MTN MoMo' }).click();
-  await statusPanel(page).filter({ hasText: 'Check your phone' }).waitFor();
+  await page.getByRole('button', { name: 'Continue to payment', exact: true }).click();
+  await statusPanel(page).filter({ hasText: 'Waiting for payment' }).waitFor();
   const order3 = (await statusPanel(page).textContent()).match(/SC-\d+/)?.[0];
   assert(order3 && order3 !== order2, `the next checkout places a new order (${order3})`);
   console.log('   simulate:', simulate(order3, 'succeeded', '--amount 1'));
@@ -202,8 +200,8 @@ const statusPanel = (page) => page.locator('aside:visible').getByRole('status').
   // Unpaid order expires and releases stock
   await go(page, BASE + '/checkout');
   await fillDetails(page);
-  await page.getByRole('button', { name: 'Pay with MTN MoMo' }).click();
-  await statusPanel(page).filter({ hasText: 'Check your phone' }).waitFor();
+  await page.getByRole('button', { name: 'Continue to payment', exact: true }).click();
+  await statusPanel(page).filter({ hasText: 'Waiting for payment' }).waitFor();
   const order4 = (await statusPanel(page).textContent()).match(/SC-\d+/)?.[0];
   sql(`update public.orders set reservation_expires_at = now() - interval '1 second' where order_number = '${order4}'`);
   sql(`update public.payments set created_at = now() - interval '1 hour' where order_id = (select id from public.orders where order_number = '${order4}')`);
@@ -212,17 +210,17 @@ const statusPanel = (page) => page.locator('aside:visible').getByRole('status').
   assert(sql(`select o.status || ' ' || p.status from public.orders o join public.payments p on p.order_id = o.id where o.order_number = '${order4}'`) === 'cancelled expired', 'expired order cancelled, payment expired');
   assert(simulate(order4, 'succeeded').startsWith('ERR'), 'no pending payment left to simulate after expiry');
 
-  // Checkout keeps the priced option selected and prevents shoppers from choosing an unpriced one.
+  // Shoppers aren't asked how soon: the first priced delivery option is used.
   await go(page, BASE + '/checkout');
   await fillDetails(page);
-  assert(await page.getByRole('radio', { name: /Standard/ }).isDisabled(), 'an unpriced delivery option is disabled');
-  assert(await page.getByRole('radio', { name: /Same day/ }).isChecked(), 'the priced delivery option remains selected');
+  assert((await page.getByRole('radio', { name: /Standard|Same day/ }).count()) === 0, 'checkout does not ask for a delivery window');
+  assert((await page.locator('aside:visible').textContent()).includes('DeliveryGH₵ 30'), 'the priced delivery option is used');
   assert(sql(`select count(*) from public.payments p join public.orders o on o.id = p.order_id where o.status = 'pending_payment' and o.total_ghs is null`) === '0', 'no payment is started without a total');
 
   // Pay on delivery is no longer offered.
   await go(page, BASE + '/checkout');
   assert((await page.getByRole('radio', { name: /Pay on delivery/ }).count()) === 0, 'pay on delivery is not offered at checkout');
-  assert(await page.getByRole('radio', { name: /Debit or credit card/ }).count() === 1, 'card is offered');
+  assert((await page.getByRole('radio', { name: /Mobile Money|card/i }).count()) === 0 && (await page.getByLabel('Wallet number').count()) === 0, 'checkout does not ask how to pay');
 
   // Signed-out visitors can check out as a guest: a banner says so, and they confirm they accept the terms.
   const visitor = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();

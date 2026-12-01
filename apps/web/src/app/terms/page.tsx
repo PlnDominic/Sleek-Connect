@@ -106,7 +106,7 @@ export default async function TermsPage() {
           You can pay online with Mobile Money (MTN MoMo, Telecel Cash or AT Money) or a Visa or Mastercard card. Payments are made on the secure page of our payment provider
           {business.paymentProvider ? `, ${business.paymentProvider}` : ''}: you approve a Mobile Money payment with your own PIN
           or enter your card there, so we never see or store your PIN or card details. If you save a Mobile Money number to your
-          account we store only the network and the number, so you can choose it at checkout.
+          account we store only the network and the number.
         </p>
       ),
     },

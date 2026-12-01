@@ -3,26 +3,23 @@
 import { AppleMark, GoogleMark } from '@/components/AuthMarks';
 import Link from 'next/link';
 import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react';
-import { canonicalArea, formatPrice, formatPriceOr, momoNetworks, type MomoNetwork } from '@sleek/shared';
+import { canonicalArea, formatPrice, formatPriceOr } from '@sleek/shared';
 import { useBag, type ResolvedBagItem } from '@sleek/shared/bag';
 import { useAuth } from '@/components/AuthProvider';
-import { Icon } from '@/components/Icon';
 import { ProductImage } from '@/components/ProductImage';
-import { estimate, quote, type DeliveryConfig } from '@/lib/delivery';
+import { quote, type DeliveryConfig } from '@/lib/delivery';
 import { track } from '@/lib/analytics-client';
 import { createBrowserSupabase } from '@/lib/supabase/browser';
 import { placeOrder, type PlaceOrderResult } from './actions';
 import { useOrderStatus, type OrderStatus } from './useOrderStatus';
 import styles from './checkout.module.css';
 
-type PaymentMethod = 'momo' | 'card';
-
 type PlacedOrder = Omit<Extract<PlaceOrderResult, { ok: true }>, 'ok'> & { items: ResolvedBagItem[] };
 
 interface CheckoutFormProps {
   delivery: DeliveryConfig;
-  /** What the payment provider offers: cards as well as Mobile Money, and whether the shopper pays on its own page. */
-  payments: { card: boolean; hosted: boolean };
+  /** Whether the shopper pays on the provider's own page. */
+  hosted: boolean;
 }
 
 interface SavedAddress {
@@ -36,39 +33,20 @@ interface SavedAddress {
   is_default: boolean;
 }
 
-interface SavedMethod {
-  id: string;
-  network: MomoNetwork;
-  wallet_number: string;
-  label: string | null;
-  is_default: boolean;
-}
-
-const digitsOf = (n: string) => n.replace(/\D/g, '');
-
 const clockTime = new Intl.DateTimeFormat('en-GH', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Accra' });
 
 const paidStatuses: OrderStatus['status'][] = ['paid', 'packed', 'out_for_delivery', 'delivered'];
 
-export function CheckoutForm({ delivery, payments }: CheckoutFormProps) {
+export function CheckoutForm({ delivery, hosted }: CheckoutFormProps) {
   const bag = useBag();
   const { user, consented, loading: authLoading, signInWithGoogle, signInWithApple } = useAuth();
   const [signInBusy, setSignInBusy] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   // Typed by the shopper; one that matches a delivery area we list picks up that area's fee.
   const [area, setArea] = useState('');
-  const [chosenId, setChosenId] = useState(delivery.options[0]?.id ?? '');
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [saveAddress, setSaveAddress] = useState(true);
-  // Estimates depend on the time of day, so they're refined once the page is in the browser.
-  const [now, setNow] = useState<Date>();
-  const [method, setMethod] = useState<PaymentMethod>('momo');
-  const [network, setNetwork] = useState<MomoNetwork>('mtn');
-  const [wallet, setWallet] = useState('');
-  const [methods, setMethods] = useState<SavedMethod[]>([]);
-  const [saveWallet, setSaveWallet] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [cardNotice, setCardNotice] = useState(false);
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
   const [isGift, setIsGift] = useState(false);
   const [giftMessage, setGiftMessage] = useState('');
@@ -81,13 +59,6 @@ export function CheckoutForm({ delivery, payments }: CheckoutFormProps) {
   useEffect(() => {
     if (isPaid) clear();
   }, [isPaid, clear]);
-
-  useEffect(() => {
-    const tick = () => setNow(new Date());
-    tick();
-    const timer = setInterval(tick, 60_000);
-    return () => clearInterval(timer);
-  }, []);
 
   const fillAddress = (a: SavedAddress) => {
     const form = formRef.current;
@@ -127,43 +98,14 @@ export function CheckoutForm({ delivery, payments }: CheckoutFormProps) {
     };
   }, [signedIn]);
 
-  // Signed-in shoppers can also pick a saved Mobile Money number; the default one fills the field.
-  useEffect(() => {
-    if (!signedIn) return;
-    let cancelled = false;
-    createBrowserSupabase()
-      .from('saved_payment_methods')
-      .select('id, network, wallet_number, label, is_default')
-      .order('is_default', { ascending: false })
-      .order('updated_at', { ascending: false })
-      .then(({ data }) => {
-        if (cancelled || !data) return;
-        setMethods(data);
-        const preferred = data.find((m) => m.is_default);
-        if (preferred) {
-          setNetwork((current) => (current === 'mtn' ? preferred.network : current));
-          setWallet((current) => current || preferred.wallet_number);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [signedIn]);
-
-  const matchesSaved = methods.some((m) => m.network === network && digitsOf(m.wallet_number) === digitsOf(wallet));
-  const canSaveWallet = signedIn && methods.length < 5 && digitsOf(wallet).length >= 9 && !matchesSaved;
-
-  const networkLabel = momoNetworks.find((n) => n.id === network)!.label;
-  const walletDisplay = wallet.trim() || 'your phone';
   // Prices follow the area's zone and free delivery (the database recalculates them when the order is placed).
   // A window with no fee set can't be priced, so it can't be chosen (otherwise the order is placed and then cancelled at payment).
   const rawQuotes = new Map(delivery.options.map((o) => [o.id, quote(delivery, area.trim(), o.id, bag.subtotal)]));
   const unpriced = (id: string) => rawQuotes.get(id)!.available && rawQuotes.get(id)!.fee === null;
   const quotes = new Map(delivery.options.map((o) => [o.id, unpriced(o.id) ? { ...rawQuotes.get(o.id)!, available: false } : rawQuotes.get(o.id)!]));
-  const deliveryId = quotes.get(chosenId)?.available ? chosenId : (delivery.options.find((o) => quotes.get(o.id)?.available)?.id ?? '');
+  // Shoppers aren't asked how soon: the first option available for their area is used.
+  const deliveryId = delivery.options.find((o) => quotes.get(o.id)?.available)?.id ?? '';
   const fee = quotes.get(deliveryId)?.fee ?? null;
-  const freeOption = delivery.options.find((o) => o.freeEligible && quotes.get(o.id)?.available);
-  const toFree = delivery.freeThreshold !== null && freeOption ? delivery.freeThreshold - bag.subtotal : null;
 
   // Once placed, the summary shows what the server priced, not the (now empty) bag.
   const items = placed?.items ?? bag.items;
@@ -173,10 +115,6 @@ export function CheckoutForm({ delivery, payments }: CheckoutFormProps) {
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
-    if (method === 'card' && !payments.card) {
-      setCardNotice(true);
-      return;
-    }
 
     const form = new FormData(event.currentTarget);
     const text = (name: string) => String(form.get(name) ?? '').trim();
@@ -185,7 +123,7 @@ export function CheckoutForm({ delivery, payments }: CheckoutFormProps) {
       setError('Please accept the terms to continue.');
       return;
     }
-    track('checkout_submitted', { payment_method: method, items: orderedItems.reduce((n, i) => n + i.qty, 0) });
+    track('checkout_submitted', { payment_method: 'hosted', items: orderedItems.reduce((n, i) => n + i.qty, 0) });
 
     startPlacing(async () => {
       const result = await placeOrder({
@@ -199,12 +137,10 @@ export function CheckoutForm({ delivery, payments }: CheckoutFormProps) {
           adultConfirmed: signedIn || adult,
         },
         deliveryOption: deliveryId,
-        payment: method === 'momo' ? { method: 'momo', network, wallet } : { method },
         items: orderedItems.map((i) => ({ slug: i.slug, size: i.sizeId, quantity: i.qty })),
         isGift,
         giftMessage: giftMessage.trim() || undefined,
         saveAddress: signedIn && saveAddress,
-        saveWallet: method === 'momo' && canSaveWallet && saveWallet,
       });
       if (!result.ok) {
         setError(result.error);
@@ -222,11 +158,6 @@ export function CheckoutForm({ delivery, payments }: CheckoutFormProps) {
         items: orderedItems,
       });
     });
-  };
-
-  const choosePayment = (next: PaymentMethod) => {
-    setMethod(next);
-    setCardNotice(false);
   };
 
   return (
@@ -293,7 +224,7 @@ export function CheckoutForm({ delivery, payments }: CheckoutFormProps) {
         <fieldset disabled={!!placed} className={styles.fieldset}>
           <div className={styles.forms}>
             <section className={styles.panel}>
-              <h2 className={styles.panelTitle}>1. Delivery details</h2>
+              <h2 className={styles.panelTitle}>Delivery details</h2>
               {addresses.length > 0 && (
                 <Field id="saved" label="Saved addresses">
                   <select
@@ -320,7 +251,7 @@ export function CheckoutForm({ delivery, payments }: CheckoutFormProps) {
                   <input id="fn" name="name" type="text" autoComplete="name" required />
                 </Field>
                 <Field id="ph" label="Phone number">
-                  <input id="ph" name="phone" type="tel" autoComplete="tel" required onBlur={(e) => setWallet((v) => v || e.target.value.trim())} />
+                  <input id="ph" name="phone" type="tel" autoComplete="tel" required />
                 </Field>
                 <Field id="em" label="Email (optional)">
                   <input
@@ -376,130 +307,9 @@ export function CheckoutForm({ delivery, payments }: CheckoutFormProps) {
                   Save this address to my account
                 </label>
               )}
-              <fieldset className={styles.fieldset}>
-                <legend className={styles.legend}>Delivery window</legend>
-                <div className={styles.windowGrid}>
-                  {delivery.options.map((option) => {
-                    const q = quotes.get(option.id)!;
-                    return (
-                      <label
-                        key={option.id}
-                        className={styles.choice}
-                        data-checked={deliveryId === option.id}
-                        data-disabled={!q.available || undefined}
-                      >
-                        <input
-                          type="radio"
-                          name="window"
-                          disabled={!q.available}
-                          checked={deliveryId === option.id}
-                          onChange={() => setChosenId(option.id)}
-                        />
-                        <span>
-                          <strong>{option.label}</strong>
-                          <span>
-                            {q.available
-                              ? `${estimate(option, now)} · ${q.free ? 'Free' : formatPriceOr(q.fee, 'To be confirmed')}`
-                              : unpriced(option.id)
-                                ? 'Not available yet'
-                                : `Not available in ${area.trim() || 'that location'}`}
-                          </span>
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-                {toFree !== null && toFree > 0 && !placed && (
-                  <p className={styles.note}>
-                    Add {formatPrice(toFree)} more for free {freeOption!.label.toLowerCase()} delivery.
-                  </p>
-                )}
-              </fieldset>
-            </section>
-
-            <section className={styles.panel}>
-              <h2 className={styles.panelTitle}>2. Payment</h2>
-              <div className={styles.payOption} data-checked={method === 'momo'}>
-                <label className={styles.payHeader}>
-                  <input type="radio" name="pay" checked={method === 'momo'} onChange={() => choosePayment('momo')} />
-                  <span className={styles.payText}>
-                    <strong>Mobile Money</strong>
-                    <span>Confirm on your phone, sometimes with a code first, then your Mobile Money PIN</span>
-                  </span>
-                  <span className={styles.payIcon}>
-                    <Icon name="phone" size={22} />
-                  </span>
-                </label>
-                {method === 'momo' && (
-                  <>
-                    {methods.length > 0 && (
-                      <Field id="saved-momo" label="Saved numbers">
-                        <select
-                          id="saved-momo"
-                          value={methods.find((m) => m.network === network && digitsOf(m.wallet_number) === digitsOf(wallet))?.id ?? ''}
-                          onChange={(e) => {
-                            const chosen = methods.find((m) => m.id === e.target.value);
-                            if (!chosen) return;
-                            setNetwork(chosen.network);
-                            setWallet(chosen.wallet_number);
-                          }}
-                        >
-                          <option value="">Use a different number</option>
-                          {methods.map((m) => (
-                            <option key={m.id} value={m.id}>
-                              {[m.label, momoNetworks.find((n) => n.id === m.network)?.label, `•••• ${digitsOf(m.wallet_number).slice(-4)}`]
-                                .filter(Boolean)
-                                .join(' · ')}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-                    )}
-                    <fieldset className={styles.fieldset}>
-                      <legend className={styles.legend}>Network</legend>
-                      <div className={styles.networks}>
-                        {momoNetworks.map((n) => (
-                          <label key={n.id} className={styles.network} data-checked={network === n.id}>
-                            <input type="radio" name="net" checked={network === n.id} onChange={() => setNetwork(n.id)} />
-                            {n.label}
-                          </label>
-                        ))}
-                      </div>
-                    </fieldset>
-                    <div className={styles.walletField}>
-                      <Field id="momo" label="Wallet number">
-                        <input
-                          id="momo"
-                          name="wallet"
-                          type="tel"
-                          inputMode="tel"
-                          required
-                          value={wallet}
-                          onChange={(e) => setWallet(e.target.value)}
-                        />
-                      </Field>
-                    </div>
-                    {canSaveWallet && (
-                      <label className={styles.saveWallet}>
-                        <input type="checkbox" checked={saveWallet} onChange={(e) => setSaveWallet(e.target.checked)} />
-                        Save this number for next time
-                      </label>
-                    )}
-                  </>
-                )}
-              </div>
-              <div className={styles.payOption} data-checked={method === 'card'}>
-                <label className={styles.payHeader}>
-                  <input type="radio" name="pay" checked={method === 'card'} onChange={() => choosePayment('card')} />
-                  <span className={styles.payText}>
-                    <strong>Debit or credit card</strong>
-                    <span>{payments.card ? 'Visa, Mastercard, on our payment partner’s secure page' : 'Visa, Mastercard (coming soon)'}</span>
-                  </span>
-                  <span className={styles.payIcon}>
-                    <Icon name="card" size={22} />
-                  </span>
-                </label>
-              </div>
+              {area.trim() !== '' && deliveryId === '' && (
+                <p role="status" className={styles.note}>We can’t price delivery to {area.trim()} right now. Please contact us and we’ll arrange it.</p>
+              )}
             </section>
           </div>
         </fieldset>
@@ -561,34 +371,23 @@ export function CheckoutForm({ delivery, payments }: CheckoutFormProps) {
             signedIn={signedIn}
             order={placed}
             live={live}
-            prompt={`Approve the ${networkLabel} prompt sent to ${walletDisplay} with your PIN. We never see your PIN.`}
             onRetry={() => setPlaced(null)}
           />
         ) : (
           <>
             <button type="submit" form="checkout-form" className={styles.payButton} disabled={items.length === 0 || placing || deliveryId === ''}>
-              {placing ? 'Placing your order...' : method === 'momo' ? `Pay with ${networkLabel}` : 'Pay by card'}
+              {placing ? 'Placing your order...' : 'Continue to payment'}
             </button>
             {error && (
               <p role="alert" className={styles.error}>
                 {error}
               </p>
             )}
-            {cardNotice && (
-              <p role="status" className={styles.note}>
-                Card payments are coming soon. Please pay with Mobile Money for now.
-              </p>
-            )}
-            {method === 'momo' && !cardNotice && (
-              <p className={styles.note}>
-                {payments.hosted
-                  ? 'You’ll continue to our payment partner’s secure page to approve the payment. We never see or store your PIN.'
-                  : `You’ll get a prompt on ${walletDisplay}. Enter your PIN to approve. We never see or store your PIN.`}
-              </p>
-            )}
-            {method === 'card' && payments.card && (
-              <p className={styles.note}>You’ll continue to our payment partner’s secure page to enter your card. We never see or store your card details.</p>
-            )}
+            <p className={styles.note}>
+              {hosted
+                ? 'You’ll pay on our payment partner’s secure page. We never see or store your PIN or card details.'
+                : 'We never see or store your PIN or card details.'}
+            </p>
           </>
         )}
       </aside>
@@ -599,13 +398,12 @@ export function CheckoutForm({ delivery, payments }: CheckoutFormProps) {
 interface OrderProgressProps {
   order: PlacedOrder;
   live: OrderStatus | null;
-  prompt: string;
   signedIn: boolean;
   onRetry: () => void;
 }
 
 /** What happened to the order after it was placed, kept up to date from the server. */
-function OrderProgress({ order, live, prompt, signedIn, onRetry }: OrderProgressProps) {
+function OrderProgress({ order, live, signedIn, onRetry }: OrderProgressProps) {
   const status = live?.status ?? 'pending_payment';
   // With a hosted payment page, the shopper is sent there straight away (the button is there if the browser blocks it).
   const checkoutUrl = order.payment?.kind === 'requested' ? order.payment.checkoutUrl : undefined;
@@ -684,9 +482,9 @@ function OrderProgress({ order, live, prompt, signedIn, onRetry }: OrderProgress
 
   return (
     <div role="status" className={styles.statusPanel}>
-      <strong>Check your phone</strong>
+      <strong>Waiting for payment</strong>
       <span>
-        Order {order.orderNumber} is waiting for payment. {prompt} Your items are held until {heldUntil}.
+        Order {order.orderNumber} is waiting for payment. Your items are held until {heldUntil}.
       </span>
       <Link href={`/orders/${order.orderToken}`} className={styles.statusLink}>
         Follow this order

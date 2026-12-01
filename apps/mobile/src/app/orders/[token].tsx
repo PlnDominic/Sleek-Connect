@@ -2,9 +2,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { BlurView } from 'expo-blur';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Animated, AppState, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { buildTimeline, expectedDelivery, finalStatuses, formatPrice, formatPriceOr, momoNetworks, networkNames, payOnDeliveryLabels, statusLabels, trackingProgress, trackingStages, type IconName, type MomoNetwork } from '@sleek/shared';
+import { buildTimeline, expectedDelivery, finalStatuses, formatPrice, formatPriceOr, networkNames, payOnDeliveryLabels, statusLabels, trackingProgress, trackingStages, type IconName } from '@sleek/shared';
 import { AppText } from '@/components/AppText';
-import { Button, Card, Choices, Field, Notice } from '@/components/Form';
+import { Button, Card, Notice } from '@/components/Form';
 import { EmptyState, ErrorState, Skeleton } from '@/components/States';
 import { Icon } from '@/components/Icon';
 import { Reveal, useReduceMotion, usePulse } from '@/components/motion';
@@ -293,7 +293,7 @@ function OrderView({ order, token, onChanged, checkingPayment, paymentReceived, 
       ? 'Pay on delivery (cash)'
       : order.payment_method === 'card'
         ? 'Card'
-        : `${order.momo_network ? networkNames[order.momo_network] : 'Mobile Money'}${order.wallet_ending ? `, wallet ending ${order.wallet_ending}` : ''}`;
+        : `${order.momo_network ? networkNames[order.momo_network] : 'Online payment'}${order.wallet_ending ? `, wallet ending ${order.wallet_ending}` : ''}`;
   let reveal = 0;
 
   return (
@@ -600,11 +600,9 @@ function Total({ label, value, bold }: { label: string; value: string; bold?: bo
   );
 }
 
-/** An unpaid order: send the Mobile Money prompt again to the same or another number. */
+/** An unpaid order: back to the payment partner's page. */
 function PayAgain({ token, reservedUntil, onChanged }: { token: string; reservedUntil: string | null; onChanged: () => void }) {
   const colors = useColors();
-  const [network, setNetwork] = useState<MomoNetwork>('mtn');
-  const [wallet, setWallet] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const until = reservedUntil ? new Date(reservedUntil).toLocaleTimeString('en-GH', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Accra' }) : null;
@@ -612,11 +610,10 @@ function PayAgain({ token, reservedUntil, onChanged }: { token: string; reserved
   const payments = useQuery('payment-options', getPaymentOptions, 60_000);
   const online = payments.data?.online === true && !payments.error;
 
-  async function send(card = false) {
+  async function send() {
     if (!online || busy) return;
-    if (!card && wallet.replace(/\D/g, '').length < 9) return setResult({ ok: false, text: 'Enter the Mobile Money number to charge.' });
     setBusy(true);
-    const r = await requestPayment(token, card ? { card: true } : { network, wallet: wallet.trim() });
+    const r = await requestPayment(token);
     setBusy(false);
     setResult(
       r.kind === 'requested'
@@ -624,7 +621,7 @@ function PayAgain({ token, reservedUntil, onChanged }: { token: string; reserved
             ok: true,
             text: r.checkoutUrl
               ? 'Finish paying on our payment partner’s page. This page updates by itself.'
-              : 'Check your phone and approve the prompt. This page updates by itself.',
+              : 'Complete the payment. This page updates by itself.',
           }
         : { ok: false, text: r.reason },
     );
@@ -639,12 +636,7 @@ function PayAgain({ token, reservedUntil, onChanged }: { token: string; reserved
       </AppText>
       {result ? <Notice tone={result.ok ? 'good' : 'warn'}>{result.text}</Notice> : null}
       {online ? (
-        <>
-          <Choices label="Network" value={network} onChange={setNetwork} options={momoNetworks.map((n) => ({ id: n.id, label: n.label }))} />
-          <Field label="Mobile Money number" value={wallet} onChangeText={setWallet} keyboardType="phone-pad" />
-          <Button label={payments.data?.hosted ? 'Pay with Mobile Money' : 'Send the payment prompt'} onPress={() => void send()} busy={busy} />
-          {payments.data?.card ? <Button label="Pay by card" kind="secondary" onPress={() => void send(true)} busy={busy} /> : null}
-        </>
+        <Button label="Pay now" onPress={() => void send()} busy={busy} />
       ) : (
         <>
           <Notice>{payments.loading || payments.refreshing ? 'Checking payment options…' : 'Online payment options are unavailable right now.'}</Notice>

@@ -126,10 +126,8 @@ async function sessionCookies(email, password) {
   { const age = pa.getByRole('checkbox', { name: /accept the Terms of Service/ }); if (await age.count()) await age.check(); }
   await pa.getByLabel('Phone number').fill('024 555 0000');
   await pa.getByLabel('Location', { exact: true }).fill('Osu');
-  await pa.getByRole('radio', { name: /Same day/ }).check();
-  await pa.getByLabel('Wallet number').fill('024 555 0000');
-  await pa.getByRole('button', { name: 'Pay with MTN MoMo' }).click();
-  const panel = pa.locator('aside:visible').getByRole('status').filter({ hasText: 'Check your phone' });
+  await pa.getByRole('button', { name: 'Continue to payment', exact: true }).click();
+  const panel = pa.locator('aside:visible').getByRole('status').filter({ hasText: 'Waiting for payment' });
   await panel.waitFor();
   const order = (await panel.textContent()).match(/SC-\d+/)[0];
   assert(sql(`select user_id from public.orders where order_number = '${order}'`) === userId, `order ${order} linked to the account`);

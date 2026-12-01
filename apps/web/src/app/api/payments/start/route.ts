@@ -31,7 +31,8 @@ export async function POST(request: Request) {
   const wallet = typeof body?.wallet === 'string' ? body.wallet.replace(/[^\d+]/g, '') : '';
   // A provider with its own payment page asks for the number there, so it is only a pre-fill; a phone prompt needs it.
   const walletOk = wallet.replace(/\D/g, '').length >= 9 && wallet.length <= 16;
-  const momoOk = !!network && (walletOk || (provider?.hostedCheckout === true && wallet === ''));
+  // Sending neither leaves the choice to the payment page. Installed apps still send both, which must then be valid.
+  const momoOk = (body?.network === undefined && wallet === '') || (!!network && (walletOk || (provider?.hostedCheckout === true && wallet === '')));
   if (!UUID_PATTERN.test(token) || (card ? !provider?.supportsCard : !momoOk)) {
     return withRequestId(
       Response.json({ kind: 'failed', reason: card ? 'Card payment isn’t available.' : 'Check the Mobile Money network and number.', requestId: id }, { status: 400 }),
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
 
   const result = await startOrderPayment(
     { token, number: data.order_number, total: data.total_ghs },
-    card ? { method: 'card' } : { method: 'momo', network: network!, wallet },
+    card ? { method: 'card' } : { method: 'momo', network, wallet },
   );
   after(() => alertStoreNewOrder({ orderNumber: data.order_number, total: data.total_ghs, source: 'app', payment: result.kind }));
   return withRequestId(Response.json({ ...result, requestId: id }, { headers: { 'Cache-Control': 'no-store' } }), id);

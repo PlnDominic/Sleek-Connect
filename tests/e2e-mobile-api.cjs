@@ -44,6 +44,17 @@ const start = (body) => fetch(`${BASE}/api/payments/start`, { method: 'POST', he
   r = await start({ orderToken: order.order_token, network: 'mtn', wallet: '0247654321' });
   assert(r.status === 409, 'a paid order does not get another prompt');
 
+  // Current checkout sends no network or number: the shopper chooses on the payment partner's page.
+  const place = (p_payment) => anon.rpc('place_order', {
+    p_customer: { adult_confirmed: true, name: 'Kofi Mensah', phone: '024 123 4567', area: 'East Legon' },
+    p_delivery_option: 'standard', p_payment, p_items: [{ slug: 'argan-hair-oil', quantity: 1 }], p_is_gift: false,
+  }).single();
+  const open = await place({ method: 'momo' });
+  assert(!open.error, 'an order can be placed without a network or number');
+  assert(!!(await place({ method: 'momo', network: 'mtn' })).error && !!(await place({ method: 'momo', wallet: '0247654321' })).error, 'but not with only one of them');
+  r = await start({ orderToken: open.data.order_token, method: 'momo' });
+  assert(r.ok && (await r.json()).kind === 'requested', 'and its payment starts without them');
+
   console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll mobile payment endpoint checks passed');
   process.exit(failures ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

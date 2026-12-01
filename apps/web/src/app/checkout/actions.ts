@@ -1,7 +1,6 @@
 'use server';
 
 import { after } from 'next/server';
-import type { MomoNetwork } from '@sleek/shared';
 import { alertStoreNewOrder, dispatchNotifications } from '@/lib/notifications/dispatch';
 import { logger } from '@/lib/observability';
 import { rateLimitAction } from '@/lib/rate-limit';
@@ -11,14 +10,11 @@ import { createUserSupabase } from '@/lib/supabase/server';
 export interface PlaceOrderInput {
   customer: { name: string; phone: string; email?: string; area: string; ghanapostGps?: string; directions?: string; adultConfirmed: boolean };
   deliveryOption: string;
-  payment: { method: 'momo'; network: MomoNetwork; wallet: string } | { method: 'card' };
   items: { slug: string; size?: string; quantity: number }[];
   isGift: boolean;
   giftMessage?: string;
   /** Also save the delivery details to the signed-in shopper's addresses. */
   saveAddress?: boolean;
-  /** Also save the Mobile Money number to the signed-in shopper's saved numbers. */
-  saveWallet?: boolean;
 }
 
 export type PlaceOrderResult =
@@ -57,10 +53,8 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       adult_confirmed: input.customer.adultConfirmed,
     },
     p_delivery_option: input.deliveryOption,
-    p_payment:
-      input.payment.method === 'momo'
-        ? { method: 'momo', network: input.payment.network, wallet: input.payment.wallet }
-        : { method: input.payment.method },
+    // How to pay is chosen on the payment partner's page, so no network or number is sent.
+    p_payment: { method: 'momo' },
     p_items: input.items.map((i) => ({ slug: i.slug, size: i.size ?? null, quantity: i.quantity })),
     p_is_gift: input.isGift,
   };
@@ -88,14 +82,6 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     if (saveError && saveError.code !== '22023') console.error('save_address failed', saveError);
   }
 
-  if (input.saveWallet && input.payment.method === 'momo') {
-    // Best effort too. Only the network and number are kept, never a PIN.
-    const { error: saveError } = await supabase.rpc('save_payment_method', {
-      p: { network: input.payment.network, wallet_number: input.payment.wallet },
-    });
-    if (saveError && saveError.code !== '22023') console.error('save_payment_method failed', saveError);
-  }
-
   // The generated types can't express that these are NULL until delivery fees are set.
   const deliveryFee = (data.delivery_fee_ghs as number | null) ?? null;
   const total = (data.total_ghs as number | null) ?? null;
@@ -112,10 +98,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   logger.info('order_placed', { orderNumber: data.order_number, source: 'web', emailGiven: Boolean(input.customer.email) });
   after(() => dispatchNotifications());
 
-  const payment: PaymentStart = await startOrderPayment(
-    { token: data.order_token, number: data.order_number, total },
-    input.payment.method === 'card' ? { method: 'card' } : { method: 'momo', network: input.payment.network, wallet: input.payment.wallet },
-  );
+  const payment: PaymentStart = await startOrderPayment({ token: data.order_token, number: data.order_number, total }, { method: 'momo' });
   if (payment.kind === 'failed') return { ok: false, error: payment.reason };
 
   // Tell the store about every order, whether or not the shopper gave an email.

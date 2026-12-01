@@ -273,25 +273,12 @@
   min-width: 0;
 }
 
-.legend {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--c-text-muted);
-  margin-bottom: 10px;
-  padding: 0;
-}
-
 .field small {
   color: var(--c-text-muted);
   font-size: 13px;
 }
 
-/* ---------- Selectable cards (delivery window, networks, payment) ---------- */
-.windowGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
-}
+/* ---------- Selectable cards (choices) ---------- */
 
 .choice {
   position: relative;
@@ -337,10 +324,7 @@
 
 /* Round radios and rounded-square checkboxes, drawn to match iOS controls. */
 .choice input,
-.payHeader input,
-.network input,
-.giftCheck input,
-.saveWallet input {
+.giftCheck input {
   appearance: none;
   -webkit-appearance: none;
   flex: none;
@@ -355,14 +339,11 @@
   transition: background 0.25s var(--ease), border-color 0.25s var(--ease), transform 0.35s var(--ease-spring);
 }
 
-.giftCheck input,
-.saveWallet input {
+.giftCheck input {
   border-radius: 7px;
 }
 
-.choice input::after,
-.payHeader input::after,
-.network input::after {
+.choice input::after {
   content: '';
   width: 8px;
   height: 8px;
@@ -372,8 +353,7 @@
   transition: transform 0.35s var(--ease-spring);
 }
 
-.giftCheck input::after,
-.saveWallet input::after {
+.giftCheck input::after {
   content: '';
   width: 6px;
   height: 11px;
@@ -384,120 +364,27 @@
 }
 
 .choice input:checked,
-.payHeader input:checked,
-.network input:checked,
-.giftCheck input:checked,
-.saveWallet input:checked {
+.giftCheck input:checked {
   background: var(--c-accent);
   border-color: var(--c-accent);
   transform: scale(1.05);
 }
 
-.choice input:checked::after,
-.payHeader input:checked::after,
-.network input:checked::after {
+.choice input:checked::after {
   transform: scale(1);
 }
 
-.giftCheck input:checked::after,
-.saveWallet input:checked::after {
+.giftCheck input:checked::after {
   transform: translateY(-1px) rotate(45deg) scale(1);
 }
 
 .choice input:focus-visible,
-.payHeader input:focus-visible,
-.network input:focus-visible,
-.giftCheck input:focus-visible,
-.saveWallet input:focus-visible {
+.giftCheck input:focus-visible {
   outline: none;
   box-shadow: 0 0 0 4px var(--ring);
 }
 
 /* Payment */
-.payOption {
-  background: var(--fill);
-  border: 1.5px solid transparent;
-  border-radius: 18px;
-  padding: 18px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  transition: background 0.3s var(--ease), border-color 0.3s var(--ease), box-shadow 0.3s var(--ease);
-}
-
-.payOption[data-checked='true'] {
-  background: color-mix(in srgb, var(--c-accent) 7%, var(--card));
-  border-color: var(--c-accent);
-  box-shadow: 0 0 0 4px var(--ring);
-}
-
-.payHeader {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  cursor: pointer;
-}
-
-.payText {
-  flex: 1;
-}
-
-.payText strong {
-  font-size: 17px;
-  font-weight: 600;
-}
-
-.payText span {
-  display: block;
-  margin-top: 2px;
-  font-size: 14px;
-  color: var(--c-text-muted);
-}
-
-.payIcon {
-  display: flex;
-  color: var(--c-text-muted);
-  transition: color 0.3s var(--ease), transform 0.4s var(--ease-spring);
-}
-
-.payOption[data-checked='true'] .payIcon {
-  color: var(--c-accent);
-  transform: scale(1.12);
-}
-
-.networks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.network {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  height: 46px;
-  padding: 0 16px 0 12px;
-  border-radius: 999px;
-  background: var(--card);
-  border: 1.5px solid var(--hairline);
-  font-weight: 600;
-  font-size: 15px;
-  cursor: pointer;
-  transition: transform 0.35s var(--ease-spring), border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
-}
-
-.network:active {
-  transform: scale(0.96);
-}
-
-.network[data-checked='true'] {
-  border-color: var(--c-accent);
-  box-shadow: 0 0 0 4px var(--ring);
-}
-
-.walletField {
-  max-width: 360px;
-}
 
 /* ---------- Summary: sticks beside the form on large screens ---------- */
 .summary {
@@ -719,15 +606,6 @@
   line-height: 1.5;
   color: var(--c-accent-deep);
   animation: pop 0.45s var(--ease-spring) both;
-}
-
-.saveWallet {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 4px;
-  font-size: 15px;
-  cursor: pointer;
 }
 
 .saveOffer {

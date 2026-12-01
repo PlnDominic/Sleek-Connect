@@ -5,6 +5,10 @@ import { emailProvider, smsProvider } from '@/lib/notifications/providers';
 import { getPaymentProvider } from '@/lib/payments';
 import { missingEnv } from '@/lib/env';
 import { logger, requestId, withRequestId } from '@/lib/observability';
+import { clientAddress, rateLimit, rateLimitResponse } from '@/lib/rate-limit';
+
+/** Counted in memory: the shared counter lives in the database, which is what this limit protects. */
+const limitHealth = (request: Request) => rateLimit({ key: `health:${clientAddress(request)}`, limit: 60, windowMs: 60_000, shared: false });
 
 /** Constant-time comparison, so the response time doesn't reveal how much of the secret was right. */
 function sameSecret(given: string, expected: string) {
@@ -77,6 +81,8 @@ async function checkDatabase() {
 
 export async function GET(request: Request) {
   const id = requestId(request);
+  const limit = await limitHealth(request);
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter, id);
   const checkedAt = new Date().toISOString();
   try {
     await checkDatabase();
@@ -111,6 +117,8 @@ export async function GET(request: Request) {
 /** Readiness probe: the app has its required configuration, can reach Supabase, and the schema is deployed. */
 export async function HEAD(request: Request) {
   const id = requestId(request);
+  const limit = await limitHealth(request);
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter, id);
   try {
     await checkDatabase();
     const integrations = integrationStatus();

@@ -127,7 +127,7 @@ export const formatTime = (iso: string) => timeOnly.format(new Date(iso));
 export function paymentSummary(order: Pick<CustomerOrder, 'payment_method' | 'momo_network' | 'wallet_ending'>): string {
   if (order.payment_method === 'card') return 'Card';
   if (order.payment_method === 'cod') return 'Pay on delivery (cash)';
-  const network = order.momo_network ? networkNames[order.momo_network] : 'Mobile Money';
+  const network = order.momo_network ? networkNames[order.momo_network] : 'Online payment';
   return order.wallet_ending ? `${network}, wallet ending ${order.wallet_ending}` : network;
 }
 

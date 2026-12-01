@@ -125,7 +125,7 @@ export default async function AdminOrderPage({ params, searchParams }: PageProps
       {order.refund_due && (
         <div className={styles.notice} role="note">
           <strong>Refund due.</strong> The customer paid but won’t receive this order. Refund{' '}
-          {formatPriceOr(order.total_ghs as number | null, '')} to their {order.momo_network ? networkNames[order.momo_network as 'mtn'] : 'payment'} wallet, then record it here.
+          {formatPriceOr(order.total_ghs as number | null, '')} to their {order.momo_network ? `${networkNames[order.momo_network as 'mtn']} wallet` : 'wallet or card'}, then record it here.
           {can(staff.role, 'orders.refund') && (
             <ActionForm action={resolveFlag.bind(null, id, order.order_number, 'refund_due')} className={styles.row}>
               <label className={styles.field}>
@@ -357,7 +357,9 @@ export default async function AdminOrderPage({ params, searchParams }: PageProps
           )}
           <p className={styles.muted}>
             {order.payment_method === 'momo'
-              ? `${order.momo_network ? networkNames[order.momo_network as 'mtn'] : 'Mobile Money'} · ${order.wallet_number}`
+              ? order.momo_network
+                ? `${networkNames[order.momo_network as 'mtn']} · ${order.wallet_number}`
+                : 'Online payment'
               : cod
                 ? order.paid_at
                   ? `Pay on delivery · ${formatPriceOr(order.cash_collected_ghs as number | null, '')} cash collected`

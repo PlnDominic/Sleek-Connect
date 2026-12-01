@@ -164,6 +164,8 @@ const count = (page) => page.locator('#results-count:visible').first().textConte
   const robots = await (await fetch(BASE + '/robots.txt')).text();
   assert(!/admin|\/api|\/auth/.test(robots) && /Disallow: \/checkout/.test(robots) && /Sitemap: \S+\/sitemap\.xml/.test(robots), 'robots.txt keeps crawlers out of private pages and points to the sitemap, without naming the admin or API');
   for (const hidden of ['/admin', '/api/health']) assert((await fetch(BASE + hidden)).headers.get('x-robots-tag')?.includes('noindex'), `${hidden} is marked noindex`);
+  const burst = await Promise.all(Array.from({ length: 65 }, () => fetch(BASE + '/api/health', { headers: { 'x-forwarded-for': '203.0.113.9' } }).then((r) => r.status)));
+  assert(burst.includes(429) && burst.filter((s) => s !== 429).length <= 60, 'the health check is rate limited');
   const sitemap = await (await fetch(BASE + '/sitemap.xml')).text();
   assert(sitemap.includes('/products/vitamin-c-brightening-serum') && sitemap.includes('/shop/beauty/skincare'), 'the sitemap lists products and categories');
   assert(!/\/(admin|checkout|bag|account|orders)(?![a-z-])/.test(sitemap), 'the sitemap leaves private pages out');

@@ -46,7 +46,7 @@ async function Methods() {
   return (
     <>
       <p className={styles.muted}>
-        Pick one of these at checkout instead of typing it again. We keep only the network and the number: you still approve every
+        We keep only the network and the number: you still approve every
         payment on your phone, and we never see your PIN. You can save up to 5.
       </p>
       {methods.length > 0 && (
