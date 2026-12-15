@@ -12,6 +12,7 @@ import { deleteProduct, duplicateProduct, liftRecall, recallProduct } from '../a
 import { productFormOptions } from '../data';
 import { PhotoManager } from '../PhotoManager';
 import { ProductForm } from '../ProductForm';
+import { StockPanel } from '../StockPanel';
 import styles from '../../admin.module.css';
 
 export const metadata: Metadata = { title: 'Edit product' };
@@ -51,8 +52,8 @@ export default async function EditProductPage({ params, searchParams }: PageProp
           </p>
         </div>
         <div className={styles.buttons}>
-          <Link href={`/admin/inventory/${product.id}`} className={styles.secondary}>
-            Stock and batches
+          <Link href="#stock" className={styles.secondary}>
+            Stock
           </Link>
           {can(staff.role, 'catalogue.edit') && (
             <ActionForm action={duplicateProduct.bind(null, product.id)}>
@@ -94,6 +95,7 @@ export default async function EditProductPage({ params, searchParams }: PageProp
         problems={(problems ?? []).filter((p) => p !== 'recall lifted')}
         canEdit={can(staff.role, 'catalogue.edit')}
       />
+      <StockPanel staff={staff} productId={product.id} />
       {can(staff.role, 'recall') && !product.recalled_at && (
         <section className={styles.panel}>
           <h2>Recall</h2>

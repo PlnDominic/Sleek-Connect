@@ -46,7 +46,7 @@ export async function adjustBatch(batchId: string, productId: string, _: ActionS
   });
   if (error) return failed(error);
   updateTag('catalog');
-  flash(`/admin/inventory/${productId}`, 'Count updated.');
+  flash(`/admin/products/${productId}`, 'Count updated.');
 }
 
 export async function setBatchStatus(batchId: string, productId: string, status: BatchStatus, _: ActionState, form: FormData): Promise<ActionState> {
@@ -54,7 +54,7 @@ export async function setBatchStatus(batchId: string, productId: string, status:
   const { error } = await supabase.rpc('admin_set_batch_status', { p_batch_id: batchId, p_status: status, p_note: text(form, 'note') });
   if (error) return failed(error);
   updateTag('catalog');
-  flash(`/admin/inventory/${productId}`, status === 'available' ? 'Batch back on sale.' : status === 'quarantined' ? 'Batch quarantined.' : 'Batch recalled.');
+  flash(`/admin/products/${productId}`, status === 'available' ? 'Batch back on sale.' : status === 'quarantined' ? 'Batch quarantined.' : 'Batch recalled.');
 }
 
 export async function writeOffBatch(batchId: string, productId: string, _: ActionState, form: FormData): Promise<ActionState> {
@@ -62,5 +62,5 @@ export async function writeOffBatch(batchId: string, productId: string, _: Actio
   const { error } = await supabase.rpc('admin_write_off_batch', { p_batch_id: batchId, p_note: text(form, 'note') });
   if (error) return failed(error);
   updateTag('catalog');
-  flash(`/admin/inventory/${productId}`, 'Batch written off.');
+  flash(`/admin/products/${productId}`, 'Batch written off.');
 }

@@ -280,7 +280,7 @@ export default async function Dashboard({ searchParams }: PageProps<'/admin'>) {
             <ul className={dash.stockList}>
               {low.slice(0, 8).map((l) => (
                 <li key={`${l.product_id}-${l.size_code}`}>
-                  <Link href={`/admin/inventory/${l.product_id}`}>
+                  <Link href={`/admin/products/${l.product_id}#stock`}>
                     {l.product_name}
                     {l.size_label && <span className={styles.muted}> · {l.size_label}</span>}
                   </Link>

@@ -25,6 +25,8 @@ interface ProductFormProps {
   sizeGuideId?: string | null;
   problems: string[];
   canEdit: boolean;
+  /** Suppliers staff can record opening stock against (new products only; empty hides the stock section). */
+  suppliers?: Option[] | null;
 }
 
 const blankSize: SizePayload = { code: '', label: '', price_ghs: '' };
@@ -41,7 +43,7 @@ const codeFor = (s: SizePayload) => s.code || s.label.toLowerCase().replace(/[^a
  * Everything else the product already has (highlights, skin types, size guide…) is kept untouched in hidden fields, so editing
  * a product here never erases it.
  */
-export function ProductForm({ product, categories, sizeGuideId, problems, canEdit }: ProductFormProps) {
+export function ProductForm({ product, categories, sizeGuideId, problems, canEdit, suppliers }: ProductFormProps) {
   const [state, action, pending] = useActionState<ActionState, FormData>(saveProduct, null);
   const [, startTransition] = useTransition();
   const router = useRouter();
@@ -268,6 +270,38 @@ export function ProductForm({ product, categories, sizeGuideId, problems, canEdi
             {sizes.length === 0 ? 'This product has sizes' : 'Add another size'}
           </button>
         </section>
+
+        {!product?.id && suppliers && (
+          <section className={styles.panel} id="stock">
+            <h2>Stock</h2>
+            <p className={styles.muted}>How many you have now. Leave empty to add stock later from this product’s page.</p>
+            <div className={styles.row}>
+              {(sizes.length ? sizes : [{ ...blankSize, label: 'Units' }]).map((s, i) => (
+                <label className={styles.field} key={i}>
+                  <span>{sizes.length ? `${s.label || `Size ${i + 1}`} in stock` : 'Units in stock'}</span>
+                  <input name={`stock_qty_${i}`} type="number" min={0} max={100000} />
+                </label>
+              ))}
+            </div>
+            <div className={styles.row}>
+              {field('stock_batch', 'Batch number', <input name="stock_batch" placeholder="As printed on the pack" />, 'Needed when you enter units')}
+              {field('stock_expires', 'Expiry date', <input name="stock_expires" type="date" />, cosmetic ? 'Required for beauty and bath products' : 'Optional')}
+            </div>
+            <div className={styles.row}>
+              {field(
+                'stock_supplier',
+                'Supplier',
+                <select name="stock_supplier" defaultValue="">
+                  <option value="">Not recorded</option>
+                  {suppliers.map((o) => (
+                    <option key={o.id} value={o.id}>{o.name}</option>
+                  ))}
+                </select>,
+              )}
+              {field('stock_cost', 'Cost per unit (GH₵)', <input name="stock_cost" type="number" min={0} step="0.01" inputMode="decimal" />)}
+            </div>
+          </section>
+        )}
 
         <section className={`${styles.panel} ${styles.saveBar}`}>
           <label className={styles.check}>

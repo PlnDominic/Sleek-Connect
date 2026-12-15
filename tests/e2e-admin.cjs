@@ -226,7 +226,7 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png`, fullP
 
   // --- Inventory: receive, quarantine ------------------------------------------------------------------
   const pid = sql("select id from public.products where slug = 'moringa-face-mist'");
-  await go(op, `${BASE}/admin/inventory/${pid}`);
+  await go(op, `${BASE}/admin/products/${pid}`);
   await op.getByText('Receive stock').first().click();
   await op.getByLabel('Batch number').fill('mfm-01');
   await op.getByLabel('Units received').fill('12');
@@ -236,7 +236,7 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png`, fullP
   await op.getByLabel('Expiry date').fill('2027-08-31');
   await op.getByRole('button', { name: 'Receive stock' }).click();
   await op.getByText('Received 12 into batch MFM-01.').waitFor();
-  await go(op, `${BASE}/admin/inventory/${pid}`);
+  await go(op, `${BASE}/admin/products/${pid}`);
   assert((await op.getByRole('region', { name: 'Batches' }).getByRole('row').filter({ hasText: 'MFM-01' }).textContent()).includes('12'), 'batch listed with its units');
   await op.getByRole('region', { name: 'Batches' }).getByRole('row').filter({ hasText: 'MFM-01' }).getByText('Change').click();
   await op.getByRole('region', { name: 'Batches' }).getByRole('row').filter({ hasText: 'MFM-01' }).getByLabel('Note').nth(1).fill('Seal check');

@@ -37,7 +37,7 @@ const groups: NavGroup[] = [
     icon: 'box',
     links: [
       { href: '/admin/products', label: 'Products' },
-      { href: '/admin/inventory', label: 'Inventory' },
+      { href: '/admin/inventory', label: 'Stock overview' },
       { href: '/admin/categories', label: 'Categories' },
       { href: '/admin/promotions', label: 'Promotions' },
       { href: '/admin/content', label: 'Home page banners' },

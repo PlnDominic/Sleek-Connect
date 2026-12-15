@@ -73,17 +73,43 @@ export async function saveProduct(_: ActionState, form: FormData): Promise<Actio
     });
     if (guideError) console.error('size guide not saved', guideError.message);
   }
+  // Opening stock typed on the Add product form: one batch, a quantity per size (or one quantity for a product without sizes).
+  let stockNote = '';
+  const batch = text(form, 'stock_batch');
+  if (!payload.id && form.has('stock_batch')) {
+    const rows = payload.sizes.length ? payload.sizes.map((s, i) => ({ size: s.code, qty: Number(text(form, `stock_qty_${i}`)) })) : [{ size: '', qty: Number(text(form, 'stock_qty_0')) }];
+    const cost = text(form, 'stock_cost');
+    let received = 0;
+    for (const r of rows.filter((x) => x.qty > 0)) {
+      const { error: stockError } = await supabase.rpc('admin_receive_stock_from', {
+        p_product_id: result.id,
+        p_size_code: r.size,
+        p_batch_code: batch,
+        p_expires_on: text(form, 'stock_expires') || (null as unknown as string),
+        p_quantity: Number.isInteger(r.qty) ? r.qty : 0,
+        p_supplier_id: text(form, 'stock_supplier') || undefined,
+        p_unit_cost: cost === '' ? undefined : Number(cost),
+        p_reference: 'Opening stock',
+      });
+      if (stockError) {
+        stockNote = ` Stock wasn’t added: ${stockError.message} Add it under Stock below.`;
+        break;
+      }
+      received += r.qty;
+    }
+    if (received > 0 && !stockNote) stockNote = ` ${received} in stock.`;
+  }
   updateTag('catalog');
   const what = payload.id ? 'Saved' : 'Product created';
   // A new product with photos to upload: the browser needs its id before it can upload, so it redirects itself afterwards.
-  if (form.get('stay') === '1') return { ok: true, message: `${what}.`, id: result.id };
+  if (form.get('stay') === '1') return { ok: true, message: `${what}.${stockNote}`, id: result.id };
   flash(
     `/admin/products/${result.id}`,
-    result.published
+    (result.published
       ? `${what}. It’s live on the store.`
       : payload.publish
         ? `${what} as a draft. To publish it, add: ${result.problems.join(', ')}.`
-        : `${what} as a draft (not on the store).`,
+        : `${what} as a draft (not on the store).`) + stockNote,
   );
 }
 

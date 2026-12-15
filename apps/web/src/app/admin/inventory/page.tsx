@@ -70,7 +70,7 @@ export default async function InventoryPage({ searchParams }: PageProps<'/admin/
                 {(expiring ?? []).map((b) => (
                   <tr key={b.batch_id} data-alert={b.status === 'expired' || undefined}>
                     <td>
-                      <Link href={`/admin/inventory/${b.product_id}`}>{b.product_name}</Link>
+                      <Link href={`/admin/products/${b.product_id}#stock`}>{b.product_name}</Link>
                       {b.size_label && <span className={styles.muted}> · {b.size_label}</span>}
                     </td>
                     <td>{b.batch_code}</td>
@@ -112,7 +112,7 @@ export default async function InventoryPage({ searchParams }: PageProps<'/admin/
               {shown.map((l) => (
                 <tr key={`${l.product_id}-${l.size_code}`} data-alert={l.is_low || undefined}>
                   <td>
-                    <Link href={`/admin/inventory/${l.product_id}`}>{l.product_name}</Link>
+                    <Link href={`/admin/products/${l.product_id}#stock`}>{l.product_name}</Link>
                     <div className={styles.muted}>
                       {l.size_label ?? 'One size'}
                       {!l.is_published && ' · not on store'}
