@@ -9,6 +9,10 @@ const out = process.argv[2] ?? 'tests/.output';
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
   try {
     const phone = `024${String(Date.now()).slice(-7)}`;
+    // Price every delivery option the same, so the order totals GH₵ 80 whichever option checkout picks. The web server keeps the
+    // checkout page it built with an earlier suite's delivery settings (Standard at GH₵ 20), so it may offer Standard even though
+    // this fresh database has only Same day priced, and the database then refuses the order.
+    sql("update public.delivery_options set fee_ghs = 30");
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     await page.goto(base + '/products/gentle-baby-wash-shampoo');
     await page.getByRole('button', { name: '200 ml', exact: true }).click();
