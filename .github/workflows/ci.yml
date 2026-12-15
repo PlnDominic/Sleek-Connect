@@ -60,4 +60,6 @@ jobs:
         with:
           name: test-output
           path: tests/.output
+          # tests/.output starts with a dot, and upload-artifact skips hidden paths unless told otherwise.
+          include-hidden-files: true
           retention-days: 7

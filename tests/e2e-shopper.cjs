@@ -210,8 +210,10 @@ async function placeOrder(items, { area = 'Osu', pay = true } = {}) {
 
   // --- Audit log (FR-109) ---------------------------------------------------------------------------------
   await go(staff, BASE + '/admin/audit?family=delivery');
+  // Admin now edits only the delivery options' names and estimates (zones, areas and fees went with free delivery), so the two
+  // option saves above are what the log holds.
   const rows = await staff.locator('tbody tr').count();
-  assert(rows >= 5 && (await staff.locator('tbody').textContent()).includes('delivery.zone_saved'), `audit log lists delivery changes (${rows})`);
+  assert(rows >= 2 && (await staff.locator('tbody').textContent()).includes('delivery.option_saved'), `audit log lists delivery changes (${rows})`);
   await staff.locator('tbody tr').first().getByText('Show').click();
   assert((await staff.locator('tbody tr').first().locator('pre').textContent()).includes('{'), 'details can be expanded');
   await shot(staff, 'admin-audit');

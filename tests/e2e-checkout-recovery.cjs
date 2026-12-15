@@ -3,12 +3,13 @@ const { chromium } = require('playwright');
 const { admin, sql } = require('./lib.cjs');
 
 const base = process.env.TEST_BASE_URL ?? process.env.CHECKOUT_TEST_BASE_URL ?? 'http://localhost:3100';
+const out = process.argv[2] ?? 'tests/.output';
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
   try {
     const phone = `024${String(Date.now()).slice(-7)}`;
-    const page = await browser.newPage();
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     await page.goto(base + '/products/gentle-baby-wash-shampoo');
     await page.getByRole('button', { name: '200 ml', exact: true }).click();
     await page.getByRole('button', { name: 'Add to bag' }).click();
@@ -19,7 +20,20 @@ const base = process.env.TEST_BASE_URL ?? process.env.CHECKOUT_TEST_BASE_URL ?? 
     await page.getByLabel('Location', { exact: true }).fill('Osu');
     assert.equal(await page.getByLabel('Promo code').count(), 0, 'checkout has no promo code field');
     await page.getByRole('button', { name: 'Continue to payment', exact: true }).click();
-    await page.getByText('Waiting for payment', { exact: true }).waitFor();
+    // Either the order is placed and waits for payment, or checkout says why it wasn't: report that message instead of timing out.
+    const waiting = page.locator('aside:visible').getByRole('status').filter({ hasText: 'Waiting for payment' });
+    const refused = page.locator('aside:visible').getByRole('alert');
+    try {
+      await waiting.or(refused).first().waitFor();
+    } catch (error) {
+      await page.screenshot({ path: `${out}/checkout-recovery-stuck.png`, fullPage: true });
+      console.error('summary after Continue to payment:', (await page.locator('aside').first().textContent())?.replace(/\s+/g, ' '));
+      throw error;
+    }
+    if (await refused.count()) {
+      await page.screenshot({ path: `${out}/checkout-recovery-refused.png`, fullPage: true });
+      throw new Error(`checkout refused the order: ${(await refused.first().textContent())?.trim()}`);
+    }
     const orderId = sql(`select id from public.orders where phone = '${phone}'`);
     assert.match(orderId, /^[0-9a-f-]{36}$/);
     assert.equal(sql(`select amount_ghs from public.payments where order_id = '${orderId}'`), '80.00');
