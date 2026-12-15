@@ -78,6 +78,22 @@ const pick = (data: Json, root: Json, ...keys: string[]): unknown => {
   return undefined;
 };
 
+/**
+ * Why Hubtel says a payment failed, for the logs: its response code, status, channel (for example mtn-gh) and its own
+ * description. No phone number, name or amount: digit runs of 6 or more in the description are masked.
+ */
+export function hubtelFailureReason(event: Record<string, unknown>): { responseCode?: string; status?: string; channel?: string; reason?: string } {
+  const data = asObject(event.Data ?? event.data);
+  const details = asObject(data.PaymentDetails ?? data.paymentDetails);
+  const reason = text(pick(data, event, 'Description', 'description', 'Message', 'message'));
+  return {
+    responseCode: text(event.ResponseCode ?? event.responseCode),
+    status: text(pick(data, event, 'Status', 'status')),
+    channel: text(details.Channel ?? details.channel),
+    reason: reason?.replace(/\d{6,}/g, '[number]').slice(0, 300),
+  };
+}
+
 const sameSecret = (given: string, expected: string) => {
   const a = Buffer.from(given);
   const b = Buffer.from(expected);

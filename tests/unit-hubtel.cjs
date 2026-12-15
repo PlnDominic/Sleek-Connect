@@ -3,7 +3,7 @@
 process.env.TSX_TSCONFIG_PATH ??= require('path').resolve(__dirname, '../apps/web/tsconfig.json');
 process.env.SITE_URL = 'https://shop.example';
 require('tsx/cjs');
-const { hubtelConfig, createHubtelProvider, hubtelCallbackToken, hubtelMsisdn } = require('../apps/web/src/lib/payments/hubtel.ts');
+const { hubtelConfig, createHubtelProvider, hubtelCallbackToken, hubtelMsisdn, hubtelFailureReason } = require('../apps/web/src/lib/payments/hubtel.ts');
 let failures = 0;
 const assert = (c, m) => { if (!c) { failures++; console.error('FAIL:', m); } else console.log('ok -', m); };
 const rejects = async (p) => p.then(() => null, (e) => e);
@@ -68,6 +68,10 @@ const env = { HUBTEL_API_ID: 'id1', HUBTEL_API_KEY: 'key1', HUBTEL_MERCHANT_ACCO
   assert((await rejects(provider.verify(paid)))?.message.includes('403'), 'if Hubtel can\'t be asked (for example our IP is not whitelisted), nothing is confirmed');
   const lax = createHubtelProvider(hubtelConfig({ ...env, HUBTEL_SKIP_STATUS_CHECK: 'true' }), fake);
   assert((await lax.verify(paid)) === paid, 'with the status check skipped, the callback is used as it is');
+
+  const why = hubtelFailureReason({ ResponseCode: '2001', Status: 'Failed', Data: { ClientReference: 'GH-1', Amount: 60, CustomerPhoneNumber: '233242626287', PaymentDetails: { MobileMoneyNumber: '233242626287', Channel: 'mtn-gh' }, Description: 'Insufficient funds for 233242626287' } });
+  assert(why.responseCode === '2001' && why.status === 'Failed' && why.channel === 'mtn-gh' && why.reason === 'Insufficient funds for [number]', 'the failure reason keeps Hubtel\'s words and channel');
+  assert(!JSON.stringify(why).includes('2332426') && !('amount' in why), 'and carries no phone number or amount');
 
   console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll Hubtel checks passed');
   process.exit(failures ? 1 : 0);

@@ -2,6 +2,7 @@ import { after } from 'next/server';
 import { captureServerEvent } from '@/lib/analytics';
 import { dispatchNotifications } from '@/lib/notifications/dispatch';
 import { getPaymentProvider, WebhookSignatureError } from '@/lib/payments';
+import { hubtelFailureReason } from '@/lib/payments/hubtel';
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { clientAddress, rateLimit, rateLimitResponse } from '@/lib/rate-limit';
 import { logger, requestId, withRequestId } from '@/lib/observability';
@@ -30,6 +31,10 @@ export async function POST(request: Request) {
     return withRequestId(Response.json({ error: 'Unreadable notification.', requestId: id }, { status: 400 }), id);
   }
   if (!notified) return withRequestId(Response.json({ received: true }), id);
+  // Say why a payment failed (Hubtel's own words, no phone number or amount) so it can be read in the logs.
+  if (notified.status === 'failed' && provider.name === 'hubtel') {
+    logger.warn('payment_failed_reason', { requestId: id, provider: provider.name, reference: notified.reference, ...hubtelFailureReason(notified.event) });
+  }
   let verified;
   try {
     verified = await provider.verify(notified);
