@@ -308,10 +308,8 @@ export function ProductForm({ product, categories, sizeGuideId, problems, canEdi
             <input type="checkbox" name="returnable" defaultChecked={product?.returnable ?? true} />
             Can be returned (untick for items that can’t come back once opened)
           </label>
-          <label className={styles.check}>
-            <input type="checkbox" name="publish" defaultChecked={product?.publish ?? false} />
-            Show on the store
-          </label>
+          {/* New products go on the store as soon as they're complete; an existing product keeps its state (the Products list has the show/hide button). */}
+          {(product?.publish ?? true) && <input type="hidden" name="publish" value="on" />}
           {problems.length > 0 && (
             <p className={styles.notice}>
               {product?.publish ? 'Saving will take this product off the store until you add: ' : 'Needed before it can go on the store: '}

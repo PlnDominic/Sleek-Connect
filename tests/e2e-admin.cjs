@@ -192,7 +192,6 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png`, fullP
   await ct.getByRole('textbox', { name: 'Name', exact: true }).fill('Moringa Face Mist');
   await ct.getByRole('combobox', { name: 'Category' }).selectOption('skincare');
   await ct.getByRole('textbox', { name: 'Price (GH₵)' }).fill('75');
-  await ct.getByRole('checkbox', { name: 'Show on the store' }).check();
   await ct.getByRole('button', { name: 'Create product' }).click();
   await ct.waitForURL('**/admin/products/*?done=*');
   assert(await ct.getByText(/Product created as a draft/).isVisible(), 'new product starts as a draft');
@@ -201,7 +200,6 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png`, fullP
   await ct.getByRole('textbox', { name: /Brand/ }).fill('Accra Botanics');
   await ct.getByRole('textbox', { name: 'Description' }).fill('A refreshing moringa mist.');
   await ct.getByRole('textbox', { name: /Ingredients/ }).fill('Aqua, Moringa Oleifera Leaf Extract');
-  await ct.getByRole('checkbox', { name: 'Show on the store' }).check();
   await ct.getByRole('button', { name: 'Save changes' }).click();
   await ct.getByText('Saved. It’s live on the store.').waitFor();
   await shot(ct, 'admin-product-edit');
