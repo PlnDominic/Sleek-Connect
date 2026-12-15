@@ -59,7 +59,7 @@ export async function StockPanel({ staff, productId }: { staff: NonNullable<Awai
         </details>
       )}
 
-      <div className={styles.panel} aria-labelledby="batches-title">
+      <section className={styles.panel} aria-labelledby="batches-title">
         <h2 id="batches-title">Batches</h2>
         <p className={styles.muted}>Orders are packed from the batch that expires first.</p>
         <div className={styles.tableWrap}>
@@ -163,9 +163,9 @@ export async function StockPanel({ staff, productId }: { staff: NonNullable<Awai
           </table>
           {(batches ?? []).length === 0 && <p className={styles.empty}>No batches yet. Receive stock to add one.</p>}
         </div>
-      </div>
+      </section>
 
-      <div className={styles.panel} aria-labelledby="moves-title">
+      <section className={styles.panel} aria-labelledby="moves-title">
         <div className={styles.panelHead}>
           <h2 id="moves-title">Stock movements</h2>
           <a href={`/admin/inventory/export?type=movements&product=${productId}`} className={styles.secondary} download>
@@ -212,7 +212,7 @@ export async function StockPanel({ staff, productId }: { staff: NonNullable<Awai
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
     </section>
   );
 }
