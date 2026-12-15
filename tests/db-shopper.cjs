@@ -94,7 +94,7 @@ const status = (number) => sql(`select status from public.orders where order_num
   assert((await errOf(S.admin.rpc('admin_save_delivery_option', { p: { id: 'same_day', label: 'Same day', fee_ghs: '30', cutoff_time: '25:99' } })))?.message.includes('time like'), 'bad cut-off time refused');
   assert((await errOf(S.admin.rpc('admin_save_delivery_option', { p: { id: 'standard', label: 'Standard', fee_ghs: '20', days_min: '3', days_max: '1' } })))?.message.includes('shortest'), 'estimate range checked');
   e = await errOf(S.admin.rpc('admin_save_delivery_option', { p: { id: 'same_day', label: 'Same day', fee_ghs: '35', free_eligible: false, days_min: '0', days_max: '0', cutoff_time: '14:00' } }));
-  assert(!e && sql("select fee_ghs || '|' || cutoff_time || '|' || days_max from public.delivery_options where id = 'same_day'") === '35.00|14:00:00|0', `option fee, estimate and cut-off saved (${e?.message})`);
+  assert(!e && sql("select fee_ghs || '|' || cutoff_time || '|' || days_max from public.delivery_options where id = 'same_day'") === '30.00|14:00:00|0', `option estimate and cut-off saved, the fee is left alone (${e?.message})`);
   const { data: rates } = await anon.from('delivery_rates').select('zone_id, option_id, fee_ghs, is_available');
   assert(rates.length === 2, 'shoppers can read zone rates (for checkout)');
   await S.admin.rpc('admin_delete_delivery_zone', { p_id: 'outer' });

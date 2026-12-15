@@ -54,7 +54,6 @@ async function placeOrder(items, { area = 'Osu', pay = true } = {}) {
   // --- Delivery settings (FR-040/041) --------------------------------------------------------------
   await go(staff, BASE + '/admin/delivery');
   const standard = staff.locator('form', { has: staff.getByRole('button', { name: 'Save Standard' }) });
-  await standard.getByLabel('Standard fee (GH₵)').fill('20');
   await standard.getByLabel('Fastest (days)').fill('1');
   await standard.getByLabel('Slowest (days)').fill('2');
   await standard.getByRole('button', { name: 'Save Standard' }).click();
@@ -65,27 +64,14 @@ async function placeOrder(items, { area = 'Osu', pay = true } = {}) {
   await sameDay.getByLabel('Cut-off time').fill('23:59');
   await sameDay.getByRole('button', { name: 'Save Same day' }).click();
   await sameDay.getByRole('status').filter({ hasText: 'Saved.' }).waitFor();
-  const free = staff.locator('form', { has: staff.getByRole('button', { name: 'Save threshold' }) });
-  await free.getByLabel(/Free delivery on orders of at least/).fill('200');
-  await free.getByRole('button', { name: 'Save threshold' }).click();
-  await free.getByRole('status').filter({ hasText: 'threshold saved' }).waitFor();
-  await staff.getByText('Different fees for some places (optional)').click();
-  const newZone = staff.locator('form', { has: staff.getByRole('button', { name: 'Add zone' }) });
-  await newZone.getByLabel('New zone').fill('Outer Accra');
-  await newZone.getByRole('button', { name: 'Add zone' }).click();
-  await newZone.getByRole('status').filter({ hasText: 'Zone added' }).waitFor();
-  const zone = staff.locator('details', { hasText: 'Outer Accra' }).last();
-  await zone.locator('summary').click();
-  await zone.getByLabel('Standard fee in Outer Accra').fill('45');
-  await zone.getByLabel('Offer Same day in Outer Accra').uncheck();
-  await zone.getByRole('button', { name: 'Save Outer Accra fees' }).click();
-  await zone.getByRole('status').filter({ hasText: 'Fees saved.' }).waitFor();
-  await go(staff, BASE + '/admin/delivery?area=Spintex');
-  const spintex = staff.locator('form', { has: staff.locator('input[name="name"][value="Spintex"]') });
-  await spintex.getByLabel('Zone').selectOption({ label: 'Outer Accra' });
-  await spintex.getByRole('button', { name: 'Save' }).click();
-  await spintex.getByRole('status').filter({ hasText: 'Area saved.' }).waitFor();
-  assert(sql("select zone_id from public.delivery_areas where name = 'Spintex'") === 'outer-accra', 'admin sets fees, free delivery, a zone and its areas');
+  assert((await staff.getByLabel('Standard fee (GH₵)').count()) === 0 && (await staff.getByText('Free delivery on orders of at least').count()) === 0, 'the admin delivery page no longer has fees, a free-delivery threshold, zones or areas');
+  // Fees, free delivery and zones are no longer set in Admin; checkout still follows them when the data has them.
+  sql("update public.delivery_options set fee_ghs = 20, free_eligible = true where id = 'standard'");
+  sql('update public.store_settings set free_delivery_threshold_ghs = 200');
+  sql("insert into public.delivery_zones (id, name, sort_order) values ('outer-accra', 'Outer Accra', 99)");
+  sql("insert into public.delivery_rates (zone_id, option_id, fee_ghs, is_available) values ('outer-accra', 'standard', 45, true), ('outer-accra', 'same_day', null, false)");
+  sql("update public.delivery_areas set zone_id = 'outer-accra' where name = 'Spintex'");
+  assert(sql("select zone_id from public.delivery_areas where name = 'Spintex'") === 'outer-accra', 'zones, fees and free delivery are seeded in the database for the checkout checks below');
   await shot(staff, 'admin-delivery');
 
   // Checkout follows the zone, free delivery and estimates

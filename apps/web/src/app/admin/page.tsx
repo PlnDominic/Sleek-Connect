@@ -49,13 +49,10 @@ export default async function Dashboard({ searchParams }: PageProps<'/admin'>) {
       .not('status', 'in', '(cancelled,returned)')
       .limit(5000),
   ]);
-  // First-run checklist for admins: a delivery option with no standard fee can't be priced at checkout, and an empty shop sells nothing.
+  // First-run checklist for admins: an empty shop sells nothing.
   const isAdmin = can(staff.role, 'settings.edit');
-  const [noFee, published] = isAdmin
-    ? await Promise.all([count(db.from('delivery_options').select('id', { count: 'exact', head: true }).is('fee_ghs', null)), count(db.from('products').select('id', { count: 'exact', head: true }).eq('is_published', true))])
-    : [0, 1];
+  const published = isAdmin ? await count(db.from('products').select('id', { count: 'exact', head: true }).eq('is_published', true)) : 1;
   const setupSteps = [
-    ...(noFee > 0 ? [{ text: 'Set the delivery fee. Shoppers can’t check out until every delivery option has one.', href: '/admin/delivery', cta: 'Set delivery fees' }] : []),
     ...(published === 0 ? [{ text: 'Add and publish your first product.', href: '/admin/products/new', cta: 'Add a product' }] : []),
   ];
   const low = (stock.data ?? []).filter((l) => l.is_low);

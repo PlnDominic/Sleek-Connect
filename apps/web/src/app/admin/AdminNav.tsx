@@ -49,7 +49,7 @@ const groups: NavGroup[] = [
     links: [
       { href: '/admin/finance', label: 'Finance' },
       { href: '/admin/riders', label: 'Riders' },
-      { href: '/admin/delivery', label: 'Areas and fees' },
+      { href: '/admin/delivery', label: 'Delivery estimates' },
     ],
   },
   {

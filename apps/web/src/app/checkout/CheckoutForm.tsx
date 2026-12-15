@@ -462,21 +462,13 @@ function OrderProgress({ order, live, signedIn, onRetry }: OrderProgressProps) {
     );
   }
 
+  // No in-between page: the effect above has already sent the shopper to the payment page. If they come back, the order
+  // page (and its Pay button) is one tap away from the order they just placed.
   if (checkoutUrl) {
     return (
-      <div role="status" className={styles.statusPanel}>
-        <strong>Continue to payment</strong>
-        <span>
-          Order {order.orderNumber} is waiting for payment. We’re taking you to our payment partner’s page; if nothing happens, use the
-          button. Your items are held until {heldUntil}.
-        </span>
-        <a href={checkoutUrl} className={styles.retry}>
-          Pay {formatPriceOr(order.total, 'now')}
-        </a>
-        <Link href={`/orders/${order.orderToken}`} className={styles.statusLink}>
-          Follow this order
-        </Link>
-      </div>
+      <button type="button" className={styles.payButton} disabled>
+        Opening secure payment...
+      </button>
     );
   }
 
