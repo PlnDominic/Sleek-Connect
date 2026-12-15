@@ -12,7 +12,7 @@ import styles from '../admin.module.css';
 
 export const metadata: Metadata = { title: 'Products' };
 
-const filters = { all: 'All', live: 'On the store', draft: 'Drafts', incomplete: 'Missing details', recalled: 'Recalled' } as const;
+const filters = { all: 'All', live: 'On the store', draft: 'Drafts', incomplete: 'Missing details', recalled: 'Recalled', low: 'Low stock', expiring: 'Expiring soon' } as const;
 type Filter = keyof typeof filters;
 
 const PAGE_SIZES = [25, 100] as const;
@@ -28,12 +28,17 @@ export default async function ProductsPage({ searchParams }: PageProps<'/admin/p
 
   const { data, error } = await staff.supabase.rpc('admin_products');
   if (error) throw error;
+  // Low stock and expiring products come from the stock overview and the expiry alerts.
+  const stockIds = new Set<string>();
+  if (filter === 'low') (await staff.supabase.rpc('admin_stock_overview')).data?.forEach((l) => l.is_low && stockIds.add(l.product_id));
+  if (filter === 'expiring') (await staff.supabase.rpc('admin_expiring_batches')).data?.forEach((b) => stockIds.add(b.product_id));
   const products = data.filter((p) => {
     if (q && !`${p.name} ${p.brand ?? ''} ${p.slug}`.toLowerCase().includes(q)) return false;
     if (filter === 'live') return p.is_published;
     if (filter === 'draft') return !p.is_published && !p.recalled_at;
     if (filter === 'incomplete') return p.problems.length > 0;
     if (filter === 'recalled') return Boolean(p.recalled_at);
+    if (filter === 'low' || filter === 'expiring') return stockIds.has(p.id);
     return true;
   });
   const edit = can(staff.role, 'catalogue.edit');

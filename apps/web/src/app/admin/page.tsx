@@ -93,8 +93,8 @@ export default async function Dashboard({ searchParams }: PageProps<'/admin'>) {
     { label: 'Returns to review', value: returnsToReview, href: '/admin/returns' },
     { label: 'Open support cases', value: openCases, href: '/admin/support' },
     ...(reviewsPending === null ? [] : [{ label: 'Reviews to check', value: reviewsPending, href: '/admin/reviews' }]),
-    { label: 'Low stock', value: low.length, href: '/admin/products' },
-    { label: 'Expiry alerts', value: expiringCount, href: '/admin/products' },
+    { label: 'Low stock', value: low.length, href: '/admin/products?show=low' },
+    { label: 'Expiry alerts', value: expiringCount, href: '/admin/products?show=expiring' },
   ];
   const waiting = attention.filter((a) => a.value > 0);
   const waitingTotal = waiting.reduce((n, a) => n + a.value, 0);
@@ -270,7 +270,7 @@ export default async function Dashboard({ searchParams }: PageProps<'/admin'>) {
         <section className={dash.card} aria-labelledby="low-title">
           <div className={dash.cardHead}>
             <h2 id="low-title">Low stock</h2>
-            <Link href="/admin/products" className={dash.viewAll}>
+            <Link href="/admin/products?show=low" className={dash.viewAll}>
               View all
             </Link>
           </div>
