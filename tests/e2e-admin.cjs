@@ -149,11 +149,8 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png`, fullP
   const toPack = op.getByRole('link', { name: /To pack/ });
   assert((await toPack.textContent()).includes('1'), 'dashboard counts the order to pack');
   await shot(op, 'admin-dashboard');
-  await go(op, BASE + '/admin/riders?new=1');
-  await op.getByRole('textbox', { name: 'Name' }).first().fill('Kofi Asante');
-  await op.getByRole('textbox', { name: 'Phone' }).first().fill('020 111 2222');
-  await op.getByRole('button', { name: 'Add rider' }).click();
-  await op.getByText('Rider added.').waitFor();
+  // There is no Riders page any more; a rider already in the database can still be picked at hand-over.
+  sql("insert into public.riders (name, phone, vehicle) values ('Kofi Asante', '020 111 2222', 'Motorbike')");
   await go(op, BASE + '/admin/orders');
   await op.getByRole('checkbox', { name: `Select order ${orderNumber}` }).check();
   await shot(op, 'admin-orders');

@@ -47,7 +47,6 @@ const groups: NavGroup[] = [
     icon: 'truck',
     links: [
       { href: '/admin/finance', label: 'Finance' },
-      { href: '/admin/riders', label: 'Riders' },
       { href: '/admin/delivery', label: 'Delivery estimates' },
     ],
   },
