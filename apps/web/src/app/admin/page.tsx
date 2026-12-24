@@ -81,7 +81,6 @@ export default async function Dashboard({ searchParams }: PageProps<'/admin'>) {
   const todaySales = last7[6];
   const chart = range === 30 ? last30 : last7;
   const chartMax = Math.max(1, ...chart.map((d) => d.total));
-  const weekMax = Math.max(1, ...last7.map((d) => d.total));
   const delivered30 = sales.filter((o) => o.status === 'delivered').length;
   const deliveredShare = sales.length ? Math.round((delivered30 / sales.length) * 100) : 0;
   const toFulfil = toPack + ready + out;
@@ -103,7 +102,6 @@ export default async function Dashboard({ searchParams }: PageProps<'/admin'>) {
     <>
       <div className={dash.head}>
         <h1>Dashboard</h1>
-        <p>Sales, orders and what needs doing today.</p>
       </div>
 
       {setupSteps.length > 0 && (
@@ -125,7 +123,6 @@ export default async function Dashboard({ searchParams }: PageProps<'/admin'>) {
             Sales today
           </h2>
           <strong className={dash.statValue}>{formatPrice(todaySales.total)}</strong>
-          <p className={dash.statNote}>Orders waiting for you (tap to open)</p>
           <div className={dash.segments}>
             <Link href="/admin/orders?view=to_pack" data-on={toPack > 0 || undefined}>
               To pack <b>{toPack}</b>
@@ -140,42 +137,22 @@ export default async function Dashboard({ searchParams }: PageProps<'/admin'>) {
         </section>
 
         <section className={dash.stat} aria-labelledby="stat-week">
-          <div className={dash.statTop}>
-            <div>
-              <h2 id="stat-week" className={dash.statLabel}>
-                Last 7 days
-              </h2>
-              <strong className={dash.statValue}>{formatPrice(sum(last7))}</strong>
-            </div>
-            <svg className={dash.spark} viewBox="0 0 70 52" aria-hidden="true">
-              {last7.map((d, i) => {
-                const h = Math.max(3, (d.total / weekMax) * 50);
-                return <rect key={i} x={i * 10} y={52 - h} width="7" height={h} rx="2" />;
-              })}
-            </svg>
-          </div>
+            <h2 id="stat-week" className={dash.statLabel}>
+              Last 7 days
+            </h2>
+            <strong className={dash.statValue}>{formatPrice(sum(last7))}</strong>
           <p className={dash.statNote}>
             {last7.reduce((n, d) => n + d.orders, 0)} paid orders · {toFulfil} still to deliver
           </p>
-          <Link href="/admin/finance" className={dash.more}>
-            Open Finance →
-          </Link>
         </section>
 
         <section className={dash.stat} aria-labelledby="stat-month">
-          <div className={dash.statTop}>
-            <div>
-              <h2 id="stat-month" className={dash.statLabel}>
-                Revenue (30 days)
-              </h2>
-              <strong className={dash.statValue}>{formatPrice(sum(last30))}</strong>
-            </div>
-            <span className={dash.ring} style={{ '--share': `${deliveredShare}%` } as React.CSSProperties} aria-hidden="true">
-              <span>{deliveredShare}%</span>
-            </span>
-          </div>
+            <h2 id="stat-month" className={dash.statLabel}>
+              Revenue (30 days)
+            </h2>
+            <strong className={dash.statValue}>{formatPrice(sum(last30))}</strong>
           <p className={dash.statNote}>
-            {sales.length} paid orders · <b>{deliveredShare}% delivered</b>
+            {sales.length} paid orders · {deliveredShare}% delivered
           </p>
           <Link href="/admin/finance" className={dash.more}>
             Open Finance →
@@ -186,12 +163,7 @@ export default async function Dashboard({ searchParams }: PageProps<'/admin'>) {
       <div className={dash.row}>
         <section className={`${dash.card} ${dash.analytics}`} aria-labelledby="analytics-title">
           <div className={dash.cardHead}>
-            <div>
-              <h2 id="analytics-title">Analytics</h2>
-              <p className={dash.analyticsValue}>
-                {formatPrice(sum(chart))} <span>{range === 30 ? 'Last 30 days' : 'Last 7 days'}</span>
-              </p>
-            </div>
+            <h2 id="analytics-title">Sales by day</h2>
             <nav className={dash.range} aria-label="Chart period">
               <Link href="/admin" aria-current={range === 7 ? 'page' : undefined}>
                 7 days

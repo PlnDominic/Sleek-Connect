@@ -30,13 +30,6 @@
   box-shadow: 0 1px 2px rgb(11 31 58 / 0.04), 0 8px 24px -18px rgb(11 31 58 / 0.18);
 }
 
-.statTop {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-}
-
 .statLabel {
   font-size: 13px;
   font-weight: 500;
@@ -100,30 +93,6 @@
   filter: brightness(0.97);
 }
 
-.spark {
-  flex: none;
-  width: 70px;
-  height: 52px;
-  fill: var(--c-accent);
-}
-
-.ring {
-  --share: 0%;
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  background: conic-gradient(var(--c-accent) var(--share), var(--c-ink) 0);
-  -webkit-mask: radial-gradient(farthest-side, transparent 72%, #000 73%);
-  mask: radial-gradient(farthest-side, transparent 72%, #000 73%);
-}
-
-.ring span {
-  display: none;
-}
-
 .more {
   align-self: center;
   margin-top: 14px;
@@ -156,22 +125,6 @@
   align-items: flex-start;
   gap: 12px;
   margin-bottom: 18px;
-}
-
-.analyticsValue {
-  margin-top: 8px;
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--c-ink);
-}
-
-.analyticsValue span {
-  margin-left: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: var(--c-accent);
 }
 
 .range {

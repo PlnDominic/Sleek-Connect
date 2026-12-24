@@ -1,37 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/Icon';
 import styles from './shell.module.css';
 
-const titles: Record<string, [string, string]> = {
-  '': ['Dashboard', 'Overview of your store today'],
-  orders: ['Orders', 'Pack, dispatch and deliver'],
-  returns: ['Returns', 'Requests, inspections and refunds'],
-  finance: ['Finance', 'Payments and refunds'],
-  support: ['Support', 'Messages from customers'],
-  reviews: ['Reviews', 'Check reviews before they go live'],
-  notifications: ['Messages sent', 'Texts and emails to customers'],
-  products: ['Products', 'Your catalogue'],
-  inventory: ['Inventory', 'Stock, batches and expiry'],
-  content: ['Home page banners', 'Home page banners and featured products'],
-  riders: ['Riders', 'Who delivers your orders'],
-  delivery: ['Delivery', 'Areas, fees and delivery times'],
-  purchasing: ['Purchasing', 'Orders to suppliers and receiving goods'],
-  profit: ['Profit', 'Sales against what the stock cost'],
-  searches: ['Missed searches', 'What shoppers look for and don’t find'],
-  categories: ['Categories', 'The picture shoppers see for each category'],
-  suppliers: ['Suppliers', 'Who we buy from, and what they delivered'],
-  settings: ['Settings', 'Store-wide rules'],
-  staff: ['Staff', 'Who can use the admin'],
-  audit: ['Audit log', 'Every sensitive change'],
-  search: ['Search', 'Orders, products and suppliers'],
-};
-
 /**
- * The bar above every admin page: where you are, search (⌘K or Ctrl+K), notifications, the store and your account.
+ * The bar above every admin page: search (⌘K or Ctrl+K), notifications, the store and your account.
  * `menu` is the account menu's content (it holds the server-rendered sign-out button).
  */
 export function TopBar({
@@ -47,11 +23,9 @@ export function TopBar({
   onMenu?: () => void;
   menu: ReactNode;
 }) {
-  const pathname = usePathname();
   const router = useRouter();
   const search = useRef<HTMLInputElement>(null);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [title, subtitle] = titles[pathname.split('/')[2] ?? ''] ?? titles[''];
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -72,10 +46,7 @@ export function TopBar({
           <Icon name="sliders" size={18} />
         </button>
       )}
-      <div className={styles.topTitle}>
-        <strong>{title}</strong>
-        <span>{subtitle}</span>
-      </div>
+      <div className={styles.topTitle} />
       <form
         role="search"
         className={styles.search}

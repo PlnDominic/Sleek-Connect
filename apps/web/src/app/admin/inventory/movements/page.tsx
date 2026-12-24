@@ -25,7 +25,6 @@ export default async function MovementsPage({ searchParams }: PageProps<'/admin/
       <div className={styles.pageHead}>
         <div>
           <h1>Stock movements</h1>
-          <p className={styles.muted}>Every stock change, newest first.</p>
         </div>
         <a href="/admin/inventory/export?type=movements" className={styles.secondary} download>Export all (CSV)</a>
       </div>

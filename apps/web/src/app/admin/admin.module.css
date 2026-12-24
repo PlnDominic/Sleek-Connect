@@ -178,9 +178,12 @@ a.card:hover {
   white-space: nowrap;
 }
 
+/* A pill marks an exception. The normal state is plain text. */
+.badge:not([data-tone]),
 .badge[data-tone='good'] {
-  background: var(--c-teal-soft);
-  color: var(--c-teal-ink);
+  padding-inline: 0;
+  border-color: transparent;
+  background: none;
 }
 
 .badge[data-tone='warn'] {
@@ -588,11 +591,11 @@ label.secondary {
 }
 
 .toastOk {
-  border-left: 4px solid var(--c-accent);
+  border-color: var(--c-accent);
 }
 
 .toastBad {
-  border-left: 4px solid var(--c-accent-deep);
+  border-color: var(--c-accent-deep);
 }
 
 .toast span {
@@ -958,4 +961,13 @@ details.panel > summary {
   height: 34px;
   padding: 0;
   font-size: inherit;
+}
+
+/* The whole row opens the record (Shell handles the click). */
+.table tbody tr:has(td a[href^='/admin/']) {
+  cursor: pointer;
+}
+
+.table tbody tr:has(td a[href^='/admin/']):hover {
+  background: var(--c-surface);
 }

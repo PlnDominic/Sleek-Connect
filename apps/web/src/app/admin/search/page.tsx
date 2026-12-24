@@ -43,7 +43,6 @@ export default async function AdminSearchPage({ searchParams }: PageProps<'/admi
       <div className={styles.pageHead}>
         <div>
           <h1>Search</h1>
-          <p className={styles.muted}>Orders, products and suppliers.</p>
         </div>
       </div>
       <form className={styles.search} role="search">
