@@ -113,3 +113,5 @@ new files in `tests/run-all.sh`. GitHub Actions (`.github/workflows/ci.yml`) run
 
 Next.js 16 differs from older versions; read `node_modules/next/dist/docs/` before using unfamiliar APIs
 (see `apps/web/AGENTS.md`). Expo guidance is in `apps/mobile/AGENTS.md`.
+
+Before any launch or release, run through [SECURITY-CHECKLIST.md](SECURITY-CHECKLIST.md) and tick each item only after checking it in this project.
